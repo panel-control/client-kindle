@@ -1,9 +1,11 @@
 Manifest-Version: 1.0
 Main-Class: spike.SpikeKindlet
-Application-Name: Panel Control Spike
-Application-Version: 0.1
+Implementation-Title: Panel Control Spike
+Implementation-Version: 0.1
 Implementation-Vendor: homeassistant-panel
-Extension-List: Kindlet
-Kindlet-Extension-Name: com.amazon.kindle.kindlet
-Kindlet-Specification-Version: 2.2
-Kindlet-Implementation-Vendor-Id: com.amazon
+Amazon-Cover-Image: cover.jpg
+Extension-List: SDK
+SDK-Extension-Name: com.amazon.kindle.kindlet
+SDK-Specification-Version: 2.0
+Toolbar-Mode: persistent
+Font-Size-Mode: point

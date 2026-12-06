@@ -9,10 +9,11 @@ Verified on the dev machine:
 
 Commands: `kindletool create ota2 -d paperwhite install-panel-control-booklet.sh panel-control-booklet.azw2 update_panel-control-booklet.bin`, run from inside the payload directory (otherwise absolute paths are archived). KindleTool refuses output names not matching `update*.bin`, hence the file name. `.sh` files in an OTA are treated as update scripts. The install script copies the `.azw2` (our jar renamed) to `/mnt/us/documents/`.
 
-Manifest (`manifest/MANIFEST.MF`): `Main-Class: spike.SpikeKindlet`, `Application-Name`, `Application-Version`, and the extension entries `Extension-List: Kindlet`, `Kindlet-Extension-Name: com.amazon.kindle.kindlet`, `Kindlet-Specification-Version: 2.2`, `Kindlet-Implementation-Vendor-Id: com.amazon`.
+Manifest (`manifest/MANIFEST.MF`), verified against the real KUAL booklet on the device (`KUAL-KDK-2.0.azw2`, a plain jar). KUAL's attribute set, for reference: `Manifest-Version`, `SDK-Specification-Version: 2.0`, `Implementation-Title`, `Implementation-Version`, `Amazon-Cover-Image: KindleLauncher.jpg` (jpg inside the jar), `Extension-List: SDK`, `Implementation-Vendor`, `Main-Class`, `Toolbar-Mode: persistent`, `Font-Size-Mode: point`, `SDK-Extension-Name: com.amazon.kindle.kindlet`. The spike uses the same set (cover is a placeholder jpg generated at build time by `build/MakeCover.java`, nothing binary committed).
 
-Unverified (from memory of KUAL/KDK conventions, not checkable here):
-- The exact manifest attribute names the Kindle booklet loader requires (the Kindlet-2.2 jar documents none). If the title does not launch, compare with the manifest of the installed KUAL jar on the device first.
-- Whether the jar must carry its own signature even when installed via MRPI (design assumption: the `.bin` signature suffices; the device's `developer.keystore` is the fallback, never to be modified without approval).
-- Whether the `.azw2` must be a plain jar or needs a header/`.sdr`, and whether OTA scripts run with their directory as cwd (the script uses `dirname "$0"`). The install route (MRPI vs. mrpackages folder, file naming such as `Update_*_install.bin`) needs checking on the MRInstaller already on the device.
-- Kindlet-2.2 vs. the device's own kindlet jar (see `fetch-kdk.sh`) match.
+**Most likely failure point: the jar is not signed.** KUAL's jar carries `META-INF/DNTEST|DITEST|DKTEST.SF/.RSA`; ours has none. If the title appears but will not launch, signing (key material, device developer keystore) is the next decision, and it is the user's.
+
+Still unverified:
+- Whether the `.bin` signature suffices without a jar signature (see above).
+- Whether the `.azw2` can be the plain jar renamed (KUAL's is a plain jar, so likely yes) and whether OTA scripts run with their directory as cwd (the script uses `dirname "$0"`). How MRInstaller picks up the `.bin` and its file naming (`Update_*_install.bin`) needs checking on the device.
+- Kindlet-2.2 (compile jar) vs. the device's own kindlet jar.
