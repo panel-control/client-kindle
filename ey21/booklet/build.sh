@@ -6,9 +6,13 @@ elif command -v docker >/dev/null; then CT=docker; UNS="--user $(id -u):$(id -g)
 else echo "neither podman nor docker found" >&2; exit 1; fi
 [ -f "$HERE"/kdk/Kindlet-2.2.jar ] || { echo "kdk/ missing: run fetch-kdk.sh first" >&2; exit 1; }
 $CT build -q -t panel-booklet-ey21 "$HERE/build" >/dev/null || { echo "image build failed" >&2; exit 1; }
-mkdir -p "$HERE/dist"
-$CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/kdk:/kdk:ro" -v "$HERE/dist:/dist" panel-booklet-ey21 sh -c '
+mkdir -p "$HERE/dist" "$HERE/src"
+$CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/manifest:/manifest:ro" -v "$HERE/package:/package:ro" -v "$HERE/kdk:/kdk:ro" -v "$HERE/dist:/dist" panel-booklet-ey21 sh -c '
   set -e; rm -rf /dist/classes; mkdir -p /dist/classes
   javac -source 1.4 -target 1.4 -cp "/kdk/*" -d /dist/classes $(find /src -name "*.java")
-  jar cf /dist/booklet.jar -C /dist/classes .' || { echo "build failed" >&2; exit 1; }
-echo "built $HERE/dist/booklet.jar"
+  jar cfm /dist/booklet.jar /manifest/MANIFEST.MF -C /dist/classes .
+  # MRPI package: OTA V2 for PW1; the .sh in it is the update script, the jar ships as .azw2
+  rm -rf /dist/pkg; mkdir -p /dist/pkg; cp /package/*.sh /dist/pkg/
+  cp /dist/booklet.jar /dist/pkg/panel-control-booklet.azw2
+  (cd /dist/pkg && kindletool create ota2 -d paperwhite * /dist/update_panel-control-booklet.bin >/dev/null)' || { echo "build failed" >&2; exit 1; }
+echo "built $HERE/dist/booklet.jar and dist/update_panel-control-booklet.bin"
