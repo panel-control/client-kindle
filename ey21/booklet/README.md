@@ -1,7 +1,7 @@
 
 ## Spike packaging notes
 
-Throwaway spike (`src/spike/SpikeKindlet.java`, deleted later). Build and package: `sh build.sh` (podman, JDK 8 plus KindleTool v1.6.6 built from the pinned tag) writes `dist/booklet.jar` and `dist/update_panel-control-booklet.bin` (about 4.2 KB). Nothing here has been installed on the device yet.
+Throwaway spike (`src/spike/SpikeKindlet.java`, deleted later). Build and package: `sh build.sh` (podman, JDK 8 plus KindleTool v1.6.6 built from the pinned tag) writes `dist/booklet.jar` and `dist/update_panel-control-booklet.bin` (about 9 KB, signed, see below). Nothing here has been installed on the device yet.
 
 Verified on the dev machine:
 - Classes are Java 1.4 (major 48, `javap -v`). The jar `Kindlet-2.2.jar` has no `KTextField`/`KButton`/`KLabel`/`KPanel`; the toolkit is "AGUI, a subset of Swing", so the spike uses `javax.swing.JTextField/JButton/JLabel/JPanel`, `AbstractKindlet` and `KindletContext.getRootContainer()`. It compiles against the jar. Whether these Swing classes behave (keyboard on focus, touch) is exactly what the device spike tests; `OnscreenKeyboardManager` (via `getOnscreenKeyboardManager()`) exists if the keyboard needs raising by hand.
@@ -11,16 +11,22 @@ Commands: `kindletool create ota2 -d paperwhite install-panel-control-booklet.sh
 
 Manifest (`manifest/MANIFEST.MF`), verified against the real KUAL booklet on the device (`KUAL-KDK-2.0.azw2`, a plain jar). KUAL's attribute set, for reference: `Manifest-Version`, `SDK-Specification-Version: 2.0`, `Implementation-Title`, `Implementation-Version`, `Amazon-Cover-Image: KindleLauncher.jpg` (jpg inside the jar), `Extension-List: SDK`, `Implementation-Vendor`, `Main-Class`, `Toolbar-Mode: persistent`, `Font-Size-Mode: point`, `SDK-Extension-Name: com.amazon.kindle.kindlet`. The spike uses the same set (cover is a placeholder jpg generated at build time by `build/MakeCover.java`, nothing binary committed).
 
-**Most likely failure point: the jar is not signed.** KUAL's jar carries `META-INF/DNTEST|DITEST|DKTEST.SF/.RSA`; ours has none. If the title appears but will not launch, signing (key material, device developer keystore) is the next decision, and it is the user's.
+**Confirmed failure point (unsigned jar): "This item is not signed by an authorized developer". Fixed by the signing section below.** Original note: KUAL's jar carries `META-INF/DNTEST|DITEST|DKTEST.SF/.RSA`; ours has none. If the title appears but will not launch, signing (key material, device developer keystore) is the next decision, and it is the user's.
 
 Still unverified:
 - Whether the `.bin` signature suffices without a jar signature (see above).
 - Whether the `.azw2` can be the plain jar renamed (KUAL's is a plain jar, so likely yes) and whether OTA scripts run with their directory as cwd (the script uses `dirname "$0"`). How MRInstaller picks up the `.bin` and its file naming (`Update_*_install.bin`) needs checking on the device.
 - Kindlet-2.2 (compile jar) vs. the device's own kindlet jar.
 
+## Signing
+
+The Kindle only launches booklets signed by a key in its `/var/local/java/keystore/developer.keystore`. `build.sh` signs `dist/booklet.jar` (before it is renamed to `.azw2` and packaged) with three of that keystore's keys, `dktest`, `ditest`, `dntest` (RSA-2048, signature files `DKTEST|DITEST|DNTEST` in `META-INF`), exactly like the KUAL jar. These are the community test keys (password `password`, public, shipped to every jailbroken Kindle, see the MobileRead Kindlet Developer HowTo), so using them is standard practice and needs no secret handling.
+
+`sh fetch-keystore.sh <ssh-host>` copies the keystore from the device (read-only `cat`, the device file is never modified) to `keys/developer.keystore`. `keys/` is git-ignored: never commit it. `build.sh` fails if it is missing. Verify: `jarsigner -verify` in the build image; signer SHA-256 fingerprints must be `05:AB:62..` (dn), `65:1A:54..` (di), `C1:9D:C7..` (dk).
+
 ## Spike device test
 
-State: `update_panel-control-booklet.bin` (5474 bytes, sha256 `0cfb51dd...2767fe9a`) is already in `/mnt/us/mrpackages/` on the device. Nothing has been installed yet.
+The signed package is staged in `/mnt/us/mrpackages/` (9226 bytes, sha256 `67217888...3d5af21a`); run `;log mrpi` again to install it. Older state note: `update_panel-control-booklet.bin` (5474 bytes, sha256 `0cfb51dd...2767fe9a`) is already in `/mnt/us/mrpackages/` on the device. Nothing has been installed yet.
 
 How MRPI works here (read from the device): `MRInstaller/bin/mrinstaller.sh launch_installer` enters `/mnt/us/mrpackages`, processes every `*.bin` (any name, `update_*.bin` is fine), extracts it with KindleTool, remounts rootfs rw, runs the package's `.sh` scripts, deletes the processed `.bin` and prints "A reboot would be recommended". Log: `/mnt/us/extensions/MRInstaller/log/mrinstaller.log` (ends with `Success! :)` or `Hu oh... Got return code N`). `extensions/renameotabin` is unrelated (it renames `otaupd`/`otav3` and reboots): do not use it.
 

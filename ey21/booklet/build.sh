@@ -5,13 +5,18 @@ if command -v podman >/dev/null; then CT=podman; UNS="--userns=keep-id"
 elif command -v docker >/dev/null; then CT=docker; UNS="--user $(id -u):$(id -g)"
 else echo "neither podman nor docker found" >&2; exit 1; fi
 [ -f "$HERE"/kdk/Kindlet-2.2.jar ] || { echo "kdk/ missing: run fetch-kdk.sh first" >&2; exit 1; }
+[ -f "$HERE"/keys/developer.keystore ] || { echo "keys/developer.keystore missing: run fetch-keystore.sh first" >&2; exit 1; }
 $CT build -q -t panel-booklet-ey21 "$HERE/build" >/dev/null || { echo "image build failed" >&2; exit 1; }
 mkdir -p "$HERE/dist" "$HERE/src"
-$CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/manifest:/manifest:ro" -v "$HERE/build:/build:ro" -v "$HERE/package:/package:ro" -v "$HERE/kdk:/kdk:ro" -v "$HERE/dist:/dist" panel-booklet-ey21 sh -c '
+$CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/manifest:/manifest:ro" -v "$HERE/build:/build:ro" -v "$HERE/package:/package:ro" -v "$HERE/kdk:/kdk:ro" -v "$HERE/keys:/keys:ro" -v "$HERE/dist:/dist" panel-booklet-ey21 sh -c '
   set -e; rm -rf /dist/classes; mkdir -p /dist/classes
   javac -source 1.4 -target 1.4 -cp "/kdk/*" -d /dist/classes $(find /src -name "*.java")
   javac -d /tmp /build/MakeCover.java && java -Djava.awt.headless=true -cp /tmp MakeCover /dist/classes/cover.jpg
   jar cfm /dist/booklet.jar /manifest/MANIFEST.MF -C /dist/classes .
+  # the device trusts the community test keys dk/di/dn (public password "password"); same three signatures as KUAL
+  for k in dktest ditest dntest; do
+    jarsigner -keystore /keys/developer.keystore -storepass password -sigfile $(echo $k | tr a-z A-Z) /dist/booklet.jar $k >/dev/null
+  done
   # MRPI package: OTA V2 for PW1; the .sh in it is the update script, the jar ships as .azw2
   rm -rf /dist/pkg; mkdir -p /dist/pkg; cp /package/*.sh /dist/pkg/
   cp /dist/booklet.jar /dist/pkg/panel-control-booklet.azw2
