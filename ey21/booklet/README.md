@@ -17,3 +17,37 @@ Still unverified:
 - Whether the `.bin` signature suffices without a jar signature (see above).
 - Whether the `.azw2` can be the plain jar renamed (KUAL's is a plain jar, so likely yes) and whether OTA scripts run with their directory as cwd (the script uses `dirname "$0"`). How MRInstaller picks up the `.bin` and its file naming (`Update_*_install.bin`) needs checking on the device.
 - Kindlet-2.2 (compile jar) vs. the device's own kindlet jar.
+
+## Spike device test
+
+State: `update_panel-control-booklet.bin` (5474 bytes, sha256 `0cfb51dd...2767fe9a`) is already in `/mnt/us/mrpackages/` on the device. Nothing has been installed yet.
+
+How MRPI works here (read from the device): `MRInstaller/bin/mrinstaller.sh launch_installer` enters `/mnt/us/mrpackages`, processes every `*.bin` (any name, `update_*.bin` is fine), extracts it with KindleTool, remounts rootfs rw, runs the package's `.sh` scripts, deletes the processed `.bin` and prints "A reboot would be recommended". Log: `/mnt/us/extensions/MRInstaller/log/mrinstaller.log` (ends with `Success! :)` or `Hu oh... Got return code N`). `extensions/renameotabin` is unrelated (it renames `otaupd`/`otav3` and reboots): do not use it.
+
+Steps on the Kindle:
+1. Go to the home screen, tap the search bar, type `;log mrpi` and submit (alternative: KUAL, "Helper", "Install MR Packages").
+2. The screen shows "Launching the MR installer" and progress. Wait until it finishes; tap/reboot only if it says so.
+3. Open the library: a book "panel-control-booklet" (title from the manifest) should appear in `documents`. It may need a minute to be indexed, or a restart.
+4. Tap it to launch the booklet.
+
+Checklist (report pass or fail for each):
+- (a) The booklet appears in the library and launches (if it shows "not signed" or similar, report the exact message).
+- (b) Tapping the text field raises a usable keyboard.
+- (c) Write creates `/mnt/us/extensions/panel-control/spike.txt` with the typed text, including a non-ASCII character (type e.g. `aeoe-ä`).
+- (d) Status shows the output of `status.sh`.
+
+Checks over ssh afterwards (read-only):
+```
+ssh -q kindle-pw1 'tail -30 /mnt/us/extensions/MRInstaller/log/mrinstaller.log; ls -l /mnt/us/documents /mnt/us/mrpackages'
+ssh -q kindle-pw1 'cat /mnt/us/extensions/panel-control/spike.txt; od -c /mnt/us/extensions/panel-control/spike.txt'   # expect UTF-8 bytes (ä = 303 244)
+ssh -q kindle-pw1 'tail -50 /var/log/messages | grep -i -E "kindlet|booklet|panel-control|exception"'
+```
+Kindlet errors also land in `/var/log/messages` (and possibly `/mnt/us/documents/*.log` or `/tmp`); `ssh kindle-pw1 'ls -lt /tmp | head'` helps.
+
+Remove the spike from the device again (not yet run):
+```
+rm /mnt/us/documents/panel-control-booklet.azw2
+rm -f /mnt/us/extensions/panel-control/spike.txt
+rm -f /mnt/us/mrpackages/update_panel-control-booklet.bin   # only if MRPI did not run
+```
+MRPI itself changes nothing else (the script only copies the `.azw2`). Do not remove or edit anything else.
