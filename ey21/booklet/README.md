@@ -1,7 +1,7 @@
 
 ## Spike packaging notes
 
-Throwaway spike (`src/spike/SpikeKindlet.java`, deleted later). Build and package: `sh build.sh` (podman, JDK 8 plus KindleTool v1.6.6 built from the pinned tag) writes `dist/booklet.jar` and `dist/update_panel-control-booklet.bin` (about 9 KB, signed, see below). Nothing here has been installed on the device yet.
+Throwaway spike (`src/spike/SpikeKindlet.java`, deleted later). Build and package: `sh build.sh` (podman, JDK 8 plus KindleTool v1.6.6 built from the pinned tag) writes `dist/booklet.jar` and `dist/update_panel-control-booklet.bin` (about 9 KB, signed, see below). The signed spike has been installed on the PW1: launch and the on-screen keyboard PASS; file write and `Runtime.exec` failed with `AccessControlException` (sandbox) before the Jailbreak change below.
 
 Verified on the dev machine:
 - Classes are Java 1.4 (major 48, `javap -v`). The jar `Kindlet-2.2.jar` has no `KTextField`/`KButton`/`KLabel`/`KPanel`; the toolkit is "AGUI, a subset of Swing", so the spike uses `javax.swing.JTextField/JButton/JLabel/JPanel`, `AbstractKindlet` and `KindletContext.getRootContainer()`. It compiles against the jar. Whether these Swing classes behave (keyboard on focus, touch) is exactly what the device spike tests; `OnscreenKeyboardManager` (via `getOnscreenKeyboardManager()`) exists if the keyboard needs raising by hand.
@@ -24,9 +24,17 @@ The Kindle only launches booklets signed by a key in its `/var/local/java/keysto
 
 `sh fetch-keystore.sh <ssh-host>` copies the keystore from the device (read-only `cat`, the device file is never modified) to `keys/developer.keystore`. `keys/` is git-ignored: never commit it. `build.sh` fails if it is missing. Verify: `jarsigner -verify` in the build image; signer SHA-256 fingerprints must be `05:AB:62..` (dn), `65:1A:54..` (di), `C1:9D:C7..` (dk).
 
+## Permissions (ixtab Jailbreak)
+
+What: the Kindlet sandbox denies file writes and `Runtime.exec`. ixtab's Jailbreak front-end (`ixtab.jailbreak.Jailbreak`, the mechanism KUAL uses) asks the device-side jailbreak back-end for `AllPermission` via `getContext().requestPermission(new AllPermission())`; `SpikeKindlet.create()` does this and shows the outcome (or exception class and message, 120 chars) in the label. Needs the back-end installed on the device (as with KUAL) and the jar signed by a trusted key (it is).
+
+Origin and licence: `third_party/ixtab-jailbreak/` (unmodified sources, WTFPL, see `LICENSE` and `ORIGIN.txt` there).
+
+Build: `build.sh` compiles `src/` and `third_party/` together at 1.4 and puts the classes in the jar before signing. `org.json.simple.parser.ParseException` (provided by the device) is compiled against a stub in `build/stubs/`, which is not packaged.
+
 ## Spike device test
 
-The signed package is staged in `/mnt/us/mrpackages/` (9226 bytes, sha256 `67217888...3d5af21a`); run `;log mrpi` again to install it. Older state note: `update_panel-control-booklet.bin` (5474 bytes, sha256 `0cfb51dd...2767fe9a`) is already in `/mnt/us/mrpackages/` on the device. Nothing has been installed yet.
+The package is rebuilt by `build.sh`; stage `dist/update_panel-control-booklet.bin` in `/mnt/us/mrpackages/` and run `;log mrpi` to install it.
 
 How MRPI works here (read from the device): `MRInstaller/bin/mrinstaller.sh launch_installer` enters `/mnt/us/mrpackages`, processes every `*.bin` (any name, `update_*.bin` is fine), extracts it with KindleTool, remounts rootfs rw, runs the package's `.sh` scripts, deletes the processed `.bin` and prints "A reboot would be recommended". Log: `/mnt/us/extensions/MRInstaller/log/mrinstaller.log` (ends with `Success! :)` or `Hu oh... Got return code N`). `extensions/renameotabin` is unrelated (it renames `otaupd`/`otav3` and reboots): do not use it.
 

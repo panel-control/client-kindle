@@ -11,6 +11,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.AllPermission;
+import ixtab.jailbreak.Jailbreak;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -23,8 +25,24 @@ public class SpikeKindlet extends AbstractKindlet {
     private JLabel out;
 
     public void create(KindletContext ctx) {
+        String jb;
+        try {
+            Jailbreak j = new Jailbreak();
+            if (!j.isAvailable()) {
+                jb = "jailbreak: back-end not available";
+            } else if (!j.enable()) {
+                jb = "jailbreak: enable() false";
+            } else {
+                jb = "jailbreak: " + (j.getContext().requestPermission(new AllPermission()) ? "OK" : "AllPermission refused");
+            }
+        } catch (Throwable t) {
+            jb = "jailbreak: " + t.getClass().getName() + ": " + t.getMessage();
+        }
+        if (jb.length() > 120) {
+            jb = jb.substring(0, 120);
+        }
         field = new JTextField(30);
-        out = new JLabel("ready");
+        out = new JLabel(jb);
         JButton write = new JButton("Write");
         JButton status = new JButton("Status");
         write.addActionListener(new ActionListener() {

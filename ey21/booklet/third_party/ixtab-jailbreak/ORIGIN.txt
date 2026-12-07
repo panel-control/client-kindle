@@ -1,0 +1,2 @@
+ixtab "Kindlet Jailbreak (front-end)" 2014021401, released by Ixtab under the WTFPL (see LICENSE, and the header of each source file).
+Sources unmodified, taken from the sources bundled in https://github.com/Lukas1h/KPPLauncher (commit 065b795a9f9e29a2207d476f29e7f038a7821aef, booklet/KPP_Launcher/lib/jailbreak.jar); the classes match the ones in KUAL-KDK-2.0.azw2. The upstream ixtab repository could not be located, and its LICENSE.txt was not shipped, so the standard WTFPL v2 text is included.
