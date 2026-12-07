@@ -5,6 +5,8 @@ import java.util.Vector;
 
 /** Pure UI helpers (no Swing, no I/O), checked by UiLogicCheck. Java 1.4 source. */
 public class UiLogic {
+    /** Config screen limits, shared with the UI and the check: wrap width in characters and number of rows. */
+    public static final int CONFIG_WIDTH = 44, CONFIG_ROWS = 12;
     public static final long STALE_SECS = 180; // same threshold as bin/status.sh
 
     /** First launch or broken config: open on Settings. */

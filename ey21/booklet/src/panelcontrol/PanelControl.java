@@ -33,7 +33,7 @@ public class PanelControl extends AbstractKindlet {
     static final String BIN = DIR + "bin/";
     static final File CONFIG = new File(DIR + "config");
     static final String STATUS_FILE = "/tmp/panel-control.status";
-    static final int LINES = 4, CLIP = 64, CONFIG_ROWS = 10; // Status/Output/message rows; config screen rows (a long token wraps)
+    static final int LINES = 4, CLIP = 64; // rows of the Status/Output/message areas; the config screen uses UiLogic.CONFIG_ROWS/CONFIG_WIDTH
 
     private Container root;
     private boolean writable = true;
@@ -75,7 +75,22 @@ public class PanelControl extends AbstractKindlet {
         int rowCount() { return rows.length; }
     }
 
+    /** Never throws out: a failure while building shows only the exception class on screen. */
     public void create(KindletContext ctx) {
+        try {
+            createUi(ctx);
+        } catch (Throwable t) {
+            try {
+                Container r = ctx.getRootContainer();
+                r.removeAll();
+                r.setLayout(new BorderLayout());
+                r.add(new JLabel("UI error: " + t.getClass().getName()), BorderLayout.NORTH);
+                r.validate();
+            } catch (Throwable ignore) { }
+        }
+    }
+
+    private void createUi(KindletContext ctx) {
         String jb = null;
         try {
             Jailbreak j = new Jailbreak();
@@ -157,10 +172,14 @@ public class PanelControl extends AbstractKindlet {
 
     /** Buttons in two equal columns (java.awt.GridLayout exists since AWT 1.0); an odd last cell stays empty. */
     private static JPanel grid(Component[] cs) {
-        JPanel p = new JPanel(new GridLayout((cs.length + 1) / 2, 2, 6, 6));
-        for (int i = 0; i < cs.length; i++) p.add(cs[i]);
-        if (cs.length % 2 == 1) p.add(new JLabel(" "));
-        return p;
+        try {
+            JPanel p = new JPanel(new GridLayout((cs.length + 1) / 2, 2, 6, 6));
+            for (int i = 0; i < cs.length; i++) p.add(cs[i]);
+            if (cs.length % 2 == 1) p.add(new JLabel(" "));
+            return p;
+        } catch (Throwable t) { // GridLayout missing on the device: fall back to the proven vertical stack
+            return stack(cs);
+        }
     }
 
     /*
@@ -170,7 +189,7 @@ public class PanelControl extends AbstractKindlet {
      *   "Output" label 28 + 4 rows x 28 = 140
      *   diagnostic "ui WxH" label 28
      *   total 558 (label rows assumed 28 px). Settings: 28 + 3 x 40 + 3 button rows (3 x 58 + 12) + 4 x 28 = about 450.
-     *   Config screen: 28 + 10 x 28 + 58 = about 370.
+     *   Config screen: 28 + 12 x 28 + 58 = 422.
      */
     private void buildMain() {
         status = new LinesView(LINES);
@@ -190,8 +209,8 @@ public class PanelControl extends AbstractKindlet {
     }
 
     private void buildConfig() {
-        cfgView = new LinesView(CONFIG_ROWS);
-        JButton back = big("Back", new Runnable() { public void run() { show(mainPanel); } });
+        cfgView = new LinesView(UiLogic.CONFIG_ROWS);
+        JButton back = big("Back", new Runnable() { public void run() { cfgView.set(" "); show(mainPanel); } }); // token only held while viewed
         configPanel = stack(new Component[] { new JLabel("Config"), cfgView, back });
     }
 
@@ -206,7 +225,7 @@ public class PanelControl extends AbstractKindlet {
             public void run() {
                 String[] ls0;
                 try {
-                    ls0 = UiLogic.configView(readFile(CONFIG.getPath()), CLIP);
+                    ls0 = UiLogic.configView(readFile(CONFIG.getPath()), UiLogic.CONFIG_WIDTH);
                 } catch (SecurityException e) {
                     ls0 = new String[] { "No permission (read-only)" };
                 } catch (IOException e) {

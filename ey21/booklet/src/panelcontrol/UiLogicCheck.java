@@ -45,10 +45,10 @@ public class UiLogicCheck {
         eq("config empty", "Config file is empty", join(UiLogic.configView("# only\n", 64)));
         StringBuffer tk = new StringBuffer();
         for (int i = 0; i < 180; i++) tk.append((char) ('a' + i % 26));
-        String[] cv = UiLogic.configView("url=http://h\ntoken=" + tk + "\ndevice_name=k\nsend_serial=0\n", 64);
-        if (cv.length > 10) throw new RuntimeException("FAIL config view too tall for 10 rows: " + cv.length);
+        String[] cv = UiLogic.configView("url=http://h\ntoken=" + tk + "\ndevice_name=k\nsend_serial=0\n", UiLogic.CONFIG_WIDTH);
+        if (cv.length > UiLogic.CONFIG_ROWS) throw new RuntimeException("FAIL config view too tall: " + cv.length);
         String all = "";
-        for (int i = 0; i < cv.length; i++) { if (cv[i].length() > 64) throw new RuntimeException("FAIL wide row"); all += cv[i]; }
+        for (int i = 0; i < cv.length; i++) { if (cv[i].length() > UiLogic.CONFIG_WIDTH) throw new RuntimeException("FAIL wide row"); all += cv[i]; }
         if (all.indexOf("token=" + tk + "device_name=k") < 0) throw new RuntimeException("FAIL token not fully visible");
         Config c = new Config();
         if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
