@@ -84,4 +84,24 @@ public class UiLogic {
         System.arraycopy(w, 0, r, 0, max);
         return r;
     }
+
+    /** Script output lines, plus a note when the script did not finish in time. */
+    public static String[] runResult(String[] out, boolean timedOut, int secs) {
+        if (!timedOut) return out;
+        String[] r = new String[out.length + 1];
+        System.arraycopy(out, 0, r, 0, out.length);
+        r[out.length] = "Timed out after " + secs + " s";
+        return r;
+    }
+
+    /** Config file content for the Output area: key lines only (comments and blanks dropped). */
+    public static String[] configView(String content) {
+        String[] ls = lines(content);
+        Vector v = new Vector();
+        for (int i = 0; i < ls.length; i++) if (!ls[i].startsWith("#")) v.addElement(ls[i]);
+        if (v.size() == 0) return new String[] { "Config file is empty" };
+        String[] r = new String[v.size()];
+        v.copyInto(r);
+        return r;
+    }
 }

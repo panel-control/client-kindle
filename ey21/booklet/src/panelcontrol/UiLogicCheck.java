@@ -39,6 +39,10 @@ public class UiLogicCheck {
         if (msg.length > 6) throw new RuntimeException("FAIL too many rows");
         eq("error visible", "Error: " + err, join(msg, 2, 4).replaceAll("\\|  ", ""));
         eq("empty done", "Done", join(UiLogic.afterRestart(new String[0], new String[0], 6, 64)));
+        eq("run ok", "a|b", join(UiLogic.runResult(new String[] { "a", "b" }, false, 20)));
+        eq("run timeout", "a|Timed out after 20 s", join(UiLogic.runResult(new String[] { "a" }, true, 20)));
+        eq("config view", "url=http://h|token=t", join(UiLogic.configView("# c\nurl=http://h\n\ntoken=t\n")));
+        eq("config empty", "Config file is empty", join(UiLogic.configView("# only\n")));
         Config c = new Config();
         if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
         c.setUrl("http://h:8123/x");

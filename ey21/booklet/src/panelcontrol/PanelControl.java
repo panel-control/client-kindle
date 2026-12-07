@@ -147,15 +147,30 @@ public class PanelControl extends AbstractKindlet {
         mainMsg = new LinesView();
         JButton start = big("Start", new Runnable() { public void run() { runScripts(new String[] { "start.sh" }, mainMsg, false); } });
         JButton stop = big("Stop", new Runnable() { public void run() { runScripts(new String[] { "stop.sh" }, mainMsg, false); } });
+        JButton st = big("Status", new Runnable() { public void run() { refreshStatus(); } });
         JButton on = big("Status on screen ON", new Runnable() { public void run() { runScripts(new String[] { "display-on.sh" }, mainMsg, false); } });
         JButton off = big("Status on screen OFF", new Runnable() { public void run() { runScripts(new String[] { "display-off.sh" }, mainMsg, false); } });
-        JButton refresh = big("Refresh", new Runnable() { public void run() { refreshStatus(); } });
+        JButton config = big("Show config", new Runnable() { public void run() { showConfig(); } });
         JButton settings = big("Settings", new Runnable() {
             public void run() { loadFields(Config.load(CONFIG)); setMsg.set(" "); show(settingsPanel); }
         });
-        actions = new JButton[] { start, stop, on, off };
-        JLabel title = new JLabel("Panel Control");
-        mainPanel = stack(new Component[] { title, status, flow(new Component[] { start, stop, on, off, refresh, settings }), mainMsg });
+        actions = new JButton[] { start, stop, st, on, off };
+        mainPanel = stack(new Component[] { new JLabel("Panel Control"), new JLabel("Status"), status, new JLabel("Output"), mainMsg,
+            flow(new Component[] { start, stop, st, on, off, config, settings }) });
+    }
+
+    /**
+     * Shows the config file. This and the Settings token field are the only places the token is displayed (plain text on
+     * purpose, like the KUAL "Show config": trusted local device); it never goes to a log or to the status area.
+     */
+    private void showConfig() {
+        String[] ls;
+        try {
+            ls = UiLogic.configView(readFile(CONFIG.getPath()));
+        } catch (IOException e) {
+            ls = new String[] { "No config: " + e.getMessage() };
+        }
+        mainMsg.set(ls);
     }
 
     private void buildSettings() {
@@ -226,7 +241,7 @@ public class PanelControl extends AbstractKindlet {
                     StringBuffer out = new StringBuffer();
                     for (int i = 0; i < scripts.length; i++) {
                         try {
-                            out.append(exec(BIN + scripts[i])).append('\n');
+                            out.append(nl(exec(BIN + scripts[i]))).append('\n');
                         } catch (Exception e) {
                             out.append(scripts[i] + " failed: " + e).append('\n');
                         }
@@ -259,10 +274,21 @@ public class PanelControl extends AbstractKindlet {
 
     private void refreshStatus() {
         status.set("Checking...");
+        busy(true);
         new Thread() {
             public void run() {
-                final String[] cur = currentStatus();
-                EventQueue.invokeLater(new Runnable() { public void run() { status.set(cur); } });
+                String[] cur0;
+                try {
+                    cur0 = currentStatus();
+                } catch (Throwable t) {
+                    cur0 = new String[] { UiLogic.clip("error: " + t, CLIP) };
+                }
+                final String[] cur = cur0;
+                EventQueue.invokeLater(new Runnable() {
+                    public void run() {
+                        try { status.set(cur); } finally { busy(false); }
+                    }
+                });
             }
         }.start();
     }
@@ -270,11 +296,17 @@ public class PanelControl extends AbstractKindlet {
     /** Same logic as the KUAL menu: the output of bin/status.sh. */
     private static String[] currentStatus() {
         try {
-            String[] ls = UiLogic.lines(exec(BIN + "status.sh"));
+            String[] ls = exec(BIN + "status.sh");
             return ls.length == 0 ? new String[] { "status.sh printed nothing" } : ls;
         } catch (Exception e) {
             return new String[] { "status failed: " + e };
         }
+    }
+
+    private static String nl(String[] a) {
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; i < a.length; i++) b.append(a[i]).append('\n');
+        return b.toString();
     }
 
     private static String[] statusFromFile() {
@@ -318,15 +350,40 @@ public class PanelControl extends AbstractKindlet {
         }
     }
 
-    /** Runs a script with stderr merged into stdout and returns its output. Blocking: never call on the event thread. */
-    private static String exec(String script) throws Exception {
-        Process p = Runtime.getRuntime().exec(new String[] { "/bin/sh", "-c", "/bin/sh \"$0\" 2>&1", script });
-        InputStream in = p.getInputStream();
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        byte[] b = new byte[512];
-        int n;
-        while ((n = in.read(b)) != -1) buf.write(b, 0, n);
-        p.waitFor();
-        return new String(buf.toByteArray(), "UTF-8");
+    private static final Object EXEC_LOCK = new Object();
+    private static final String OUT = "/tmp/panel-booklet.out"; // script output only (the scripts never print the token)
+    static final int EXEC_TIMEOUT_MS = 20000;
+
+    /**
+     * Runs a script and returns its output lines. Root cause of the earlier hang: start.sh leaves a forked subshell that keeps
+     * a copy of our stdout pipe (ash saves fds 11/12) for as long as the agent runs, so reading the pipe to EOF never ends.
+     * So the output goes to a file, stdin is /dev/null, we wait only for the shell itself (polling, 20 s limit), and
+     * close the Process streams. Blocking: never call on the event thread.
+     */
+    private static String[] exec(String script) throws Exception {
+        synchronized (EXEC_LOCK) {
+            Process p = Runtime.getRuntime().exec(new String[] { "/bin/sh", "-c", "sh \"$0\" >" + OUT + " 2>&1 </dev/null", script });
+            boolean done = false;
+            try {
+                long end = System.currentTimeMillis() + EXEC_TIMEOUT_MS;
+                while (!done && System.currentTimeMillis() < end) {
+                    try {
+                        p.exitValue();
+                        done = true;
+                    } catch (IllegalThreadStateException e) {
+                        Thread.sleep(100);
+                    }
+                }
+            } finally {
+                try { p.getOutputStream().close(); } catch (IOException e) { }
+                try { p.getInputStream().close(); } catch (IOException e) { }
+                try { p.getErrorStream().close(); } catch (IOException e) { }
+                if (!done) p.destroy();
+            }
+            String out = "";
+            try { out = readFile(OUT); } catch (IOException e) { }
+            new File(OUT).delete();
+            return UiLogic.runResult(UiLogic.lines(out), !done, EXEC_TIMEOUT_MS / 1000);
+        }
     }
 }
