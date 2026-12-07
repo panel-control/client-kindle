@@ -1,0 +1,38 @@
+package panelcontrol;
+
+import java.io.File;
+
+/** Self-check for UiLogic, run by "sh build.sh test". Not part of the jar. */
+public class UiLogicCheck {
+    static void eq(String what, String exp, String act) {
+        if (!exp.equals(act)) throw new RuntimeException("FAIL " + what + ": expected [" + exp + "] got [" + act + "]");
+    }
+
+    static String join(String[] a) {
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; i < a.length; i++) b.append(i == 0 ? "" : "|").append(a[i]);
+        return b.toString();
+    }
+
+    public static void main(String[] args) throws Exception {
+        eq("empty", "Not running (no status file)", join(UiLogic.statusLines("", 100)));
+        eq("null", "Not running (no status file)", join(UiLogic.statusLines(null, 100)));
+        eq("ok", "State: ok|Last contact 12 s ago", join(UiLogic.statusLines("state=ok\nlast_contact=88\nlast_error=\n", 100)));
+        eq("error", "State: runner rejected|Last contact 0 s ago|Error: HTTP 401",
+            join(UiLogic.statusLines("state=runner rejected\r\nlast_contact=100\r\nlast_error=HTTP 401\r\n", 100)));
+        eq("clock skew", "State: ok|Last contact 0 s ago", join(UiLogic.statusLines("state=ok\nlast_contact=500\n", 100)));
+        eq("stale", "State: ok|Last contact 181 s ago (STALE: agent may be stuck)", join(UiLogic.statusLines("state=ok\nlast_contact=10\n", 191)));
+        eq("no contact", "State: starting|No contact yet", join(UiLogic.statusLines("state=starting\nlast_contact=abc\n", 100)));
+        eq("no state", "State: unknown|No contact yet", join(UiLogic.statusLines("foo=bar\n", 100)));
+        eq("lines", "a|b", join(UiLogic.lines("a\n\n  b \r\n")));
+        eq("clip", "abcdefg...", UiLogic.clip("abcdefghijklmnop", 10));
+        eq("clip short", "abc", UiLogic.clip("abc", 10));
+        Config c = new Config();
+        if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
+        c.setUrl("http://h:8123/x");
+        c.setToken("t");
+        if (UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL valid config opens settings");
+        if (!UiLogic.startOnSettings(Config.load(new File("/nonexistent/config")))) throw new RuntimeException("FAIL missing file opens main");
+        System.out.println("UiLogicCheck ok");
+    }
+}
