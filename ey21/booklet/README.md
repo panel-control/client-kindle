@@ -12,7 +12,7 @@ Code: `PanelControl` (Kindlet and screens), `UiLogic` (pure status/age formattin
 Build and test (podman or docker, from this folder):
 - `sh build.sh test` compiles `Config`, `UiLogic` and the two `*Check` classes at class major 48 and runs them (ConfigCheck against the contract fixtures). A compile error fails the run.
 - `sh build.sh` (needs `kdk/` from `fetch-kdk.sh` and `keys/` from `fetch-keystore.sh`) writes `dist/booklet.jar` (signed) and `dist/update_panel-control-booklet.bin`. The Check classes are not packaged.
-- The Swing UI is not unit-tested; a headless construction smoke test with a fake KindletContext passes, the real check is on the device (hand checklist in the device README, Task 8).
+- The Swing UI is not unit-tested; a headless construction smoke test with a fake KindletContext passes, the real check is on the device (hand checklist in the device README).
 
 ## Packaging and install
 

@@ -18,6 +18,7 @@ fi
 [ -f "$HERE"/keys/developer.keystore ] || { echo "keys/developer.keystore missing: run fetch-keystore.sh first" >&2; exit 1; }
 $CT build -q -t panel-booklet-ey21 "$HERE/build" >/dev/null || { echo "image build failed" >&2; exit 1; }
 mkdir -p "$HERE/dist" "$HERE/src"
+rm -f "$HERE"/dist/*.bin "$HERE"/dist/booklet.jar
 $CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/third_party:/third_party:ro" -v "$HERE/manifest:/manifest:ro" -v "$HERE/build:/build:ro" -v "$HERE/package:/package:ro" -v "$HERE/kdk:/kdk:ro" -v "$HERE/keys:/keys:ro" -v "$HERE/dist:/dist" panel-booklet-ey21 sh -c '
   set -e; rm -rf /dist/classes; mkdir -p /dist/classes
   # ParseException stub is compile-only: the device back-end provides the real class
@@ -29,6 +30,7 @@ $CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/
   for k in dktest ditest dntest; do
     jarsigner -keystore /keys/developer.keystore -storepass password -sigfile $(echo $k | tr a-z A-Z) /dist/booklet.jar $k >/dev/null
   done
+  jarsigner -verify -keystore /keys/developer.keystore /dist/booklet.jar | grep -q "jar verified" || { echo "jarsigner -verify failed" >&2; exit 1; }
   # MRPI package: OTA V2 for PW1; the .sh in it is the update script, the jar ships as .azw2
   rm -rf /dist/pkg; mkdir -p /dist/pkg; cp /package/*.sh /dist/pkg/
   cp /dist/booklet.jar /dist/pkg/panel-control-booklet.azw2
