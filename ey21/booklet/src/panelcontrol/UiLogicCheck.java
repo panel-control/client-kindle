@@ -41,8 +41,15 @@ public class UiLogicCheck {
         eq("empty done", "Done", join(UiLogic.afterRestart(new String[0], new String[0], 6, 64)));
         eq("run ok", "a|b", join(UiLogic.runResult(new String[] { "a", "b" }, false, 20)));
         eq("run timeout", "a|Timed out after 20 s", join(UiLogic.runResult(new String[] { "a" }, true, 20)));
-        eq("config view", "url=http://h|token=t", join(UiLogic.configView("# c\nurl=http://h\n\ntoken=t\n")));
-        eq("config empty", "Config file is empty", join(UiLogic.configView("# only\n")));
+        eq("config view", "url=http://h|token=t", join(UiLogic.configView("# c\nurl=http://h\n\ntoken=t\n", 64)));
+        eq("config empty", "Config file is empty", join(UiLogic.configView("# only\n", 64)));
+        StringBuffer tk = new StringBuffer();
+        for (int i = 0; i < 180; i++) tk.append((char) ('a' + i % 26));
+        String[] cv = UiLogic.configView("url=http://h\ntoken=" + tk + "\ndevice_name=k\nsend_serial=0\n", 64);
+        if (cv.length > 8) throw new RuntimeException("FAIL config view too tall: " + cv.length);
+        String all = "";
+        for (int i = 0; i < cv.length; i++) { if (cv[i].length() > 64) throw new RuntimeException("FAIL wide row"); all += cv[i]; }
+        if (all.indexOf("token=" + tk + "device_name=k") < 0) throw new RuntimeException("FAIL token not fully visible");
         Config c = new Config();
         if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
         c.setUrl("http://h:8123/x");

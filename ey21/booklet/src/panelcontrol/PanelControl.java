@@ -31,7 +31,7 @@ public class PanelControl extends AbstractKindlet {
     static final String BIN = DIR + "bin/";
     static final File CONFIG = new File(DIR + "config");
     static final String STATUS_FILE = "/tmp/panel-control.status";
-    static final int LINES = 6, CLIP = 64;
+    static final int LINES = 6, CLIP = 64, CONFIG_ROWS = 8; // Output area: 8 rows so a long token fits wrapped
 
     private Container root;
     private boolean writable = true;
@@ -42,19 +42,21 @@ public class PanelControl extends AbstractKindlet {
     private JPanel tokenHolder;
     private JLabel tokenMask;
     private JButton showBtn, serialBtn;
+    private int busyCount = 0;
     private boolean tokenShown = false, serial = false;
 
     /** A few fixed text rows (a JLabel is one line). */
     static class LinesView extends JPanel {
-        private final JLabel[] rows = new JLabel[LINES];
-        LinesView() {
+        private final JLabel[] rows;
+        LinesView(int n) {
             super(new BorderLayout());
+            rows = new JLabel[n];
             JPanel inner = new JPanel(new BorderLayout());
             JPanel cur = inner;
-            for (int i = 0; i < LINES; i++) {
+            for (int i = 0; i < rows.length; i++) {
                 rows[i] = new JLabel(" ");
                 cur.add(rows[i], BorderLayout.NORTH);
-                if (i < LINES - 1) {
+                if (i < rows.length - 1) {
                     JPanel next = new JPanel(new BorderLayout());
                     cur.add(next, BorderLayout.CENTER);
                     cur = next;
@@ -63,9 +65,10 @@ public class PanelControl extends AbstractKindlet {
             add(inner, BorderLayout.NORTH);
         }
         void set(String[] ls) {
-            for (int i = 0; i < LINES; i++) rows[i].setText(i < ls.length ? UiLogic.clip(ls[i], CLIP) : " ");
+            for (int i = 0; i < rows.length; i++) rows[i].setText(i < ls.length ? UiLogic.clip(ls[i], CLIP) : " ");
         }
         void set(String s) { set(new String[] { s }); }
+        int rowCount() { return rows.length; }
     }
 
     public void create(KindletContext ctx) {
@@ -143,8 +146,8 @@ public class PanelControl extends AbstractKindlet {
     }
 
     private void buildMain() {
-        status = new LinesView();
-        mainMsg = new LinesView();
+        status = new LinesView(LINES);
+        mainMsg = new LinesView(CONFIG_ROWS);
         JButton start = big("Start", new Runnable() { public void run() { runScripts(new String[] { "start.sh" }, mainMsg, false); } });
         JButton stop = big("Stop", new Runnable() { public void run() { runScripts(new String[] { "stop.sh" }, mainMsg, false); } });
         JButton st = big("Status", new Runnable() { public void run() { refreshStatus(); } });
@@ -164,17 +167,27 @@ public class PanelControl extends AbstractKindlet {
      * purpose, like the KUAL "Show config": trusted local device); it never goes to a log or to the status area.
      */
     private void showConfig() {
-        String[] ls;
-        try {
-            ls = UiLogic.configView(readFile(CONFIG.getPath()));
-        } catch (IOException e) {
-            ls = new String[] { "No config: " + e.getMessage() };
-        }
-        mainMsg.set(ls);
+        mainMsg.set("Reading...");
+        new Thread() {
+            public void run() {
+                String[] ls0;
+                try {
+                    ls0 = UiLogic.configView(readFile(CONFIG.getPath()), CLIP);
+                } catch (SecurityException e) {
+                    ls0 = new String[] { "No permission (read-only)" };
+                } catch (IOException e) {
+                    ls0 = new String[] { "No config: " + UiLogic.clip(String.valueOf(e.getMessage()), CLIP - 11) };
+                } catch (Throwable t) { // class name only: never echo file content
+                    ls0 = new String[] { UiLogic.clip("error: " + t.getClass().getName(), CLIP) };
+                }
+                final String[] ls = ls0;
+                EventQueue.invokeLater(new Runnable() { public void run() { mainMsg.set(ls); } });
+            }
+        }.start();
     }
 
     private void buildSettings() {
-        setMsg = new LinesView();
+        setMsg = new LinesView(LINES);
         url = new JTextField(40);
         token = new JTextField(40);
         device = new JTextField(40);
@@ -246,7 +259,7 @@ public class PanelControl extends AbstractKindlet {
                             out.append(scripts[i] + " failed: " + e).append('\n');
                         }
                     }
-                    shown0 = UiLogic.afterRestart(thenStatusFile ? statusFromFile() : new String[0], UiLogic.lines(out.toString()), LINES, CLIP);
+                    shown0 = UiLogic.afterRestart(thenStatusFile ? statusFromFile() : new String[0], UiLogic.lines(out.toString()), msg.rowCount(), CLIP);
                     cur0 = currentStatus();
                 } catch (Throwable t) { // never die silently: the buttons must come back
                     shown0 = new String[] { UiLogic.clip("error: " + t, CLIP) };
@@ -267,9 +280,12 @@ public class PanelControl extends AbstractKindlet {
     }
 
     /** Disables all buttons that start a script while one runs (no concurrent runs). */
-    private void busy(boolean b) {
-        for (int i = 0; i < actions.length; i++) actions[i].setEnabled(!b && writable);
-        for (int i = 0; i < saveButtons.length; i++) saveButtons[i].setEnabled(!b && writable);
+    private void busy(boolean b) { // event thread only; counter so overlapping runs cannot re-enable early
+        busyCount += b ? 1 : -1;
+        boolean idle = busyCount <= 0;
+        if (idle) busyCount = 0;
+        for (int i = 0; i < actions.length; i++) actions[i].setEnabled(idle && writable);
+        for (int i = 0; i < saveButtons.length; i++) saveButtons[i].setEnabled(idle && writable);
     }
 
     private void refreshStatus() {

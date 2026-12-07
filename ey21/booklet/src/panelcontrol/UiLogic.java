@@ -94,11 +94,16 @@ public class UiLogic {
         return r;
     }
 
-    /** Config file content for the Output area: key lines only (comments and blanks dropped). */
-    public static String[] configView(String content) {
+    /** Config file content for the Output area: key lines only, long values wrapped without indent or loss (the user verifies the token here). */
+    public static String[] configView(String content, int width) {
         String[] ls = lines(content);
         Vector v = new Vector();
-        for (int i = 0; i < ls.length; i++) if (!ls[i].startsWith("#")) v.addElement(ls[i]);
+        for (int i = 0; i < ls.length; i++) {
+            String l = ls[i];
+            if (l.startsWith("#")) continue;
+            while (l.length() > width) { v.addElement(l.substring(0, width)); l = l.substring(width); }
+            v.addElement(l);
+        }
         if (v.size() == 0) return new String[] { "Config file is empty" };
         String[] r = new String[v.size()];
         v.copyInto(r);
