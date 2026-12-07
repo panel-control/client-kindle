@@ -31,7 +31,7 @@ public class PanelControl extends AbstractKindlet {
     static final String BIN = DIR + "bin/";
     static final File CONFIG = new File(DIR + "config");
     static final String STATUS_FILE = "/tmp/panel-control.status";
-    static final int LINES = 4, CLIP = 64;
+    static final int LINES = 6, CLIP = 64;
 
     private Container root;
     private boolean writable = true;
@@ -217,6 +217,8 @@ public class PanelControl extends AbstractKindlet {
     /** Runs bin/ scripts one after the other off the event thread; shows their output in msg; optionally then the status-file summary. */
     private void runScripts(final String[] scripts, final LinesView msg, final boolean thenStatusFile) {
         msg.set("Working...");
+        busy(true);
+        // no exec timeout: the scripts are bounded (start.sh waits at most ~3 s, stop.sh ~3 s)
         new Thread() {
             public void run() {
                 StringBuffer out = new StringBuffer();
@@ -227,13 +229,19 @@ public class PanelControl extends AbstractKindlet {
                         out.append(scripts[i] + " failed: " + e).append('\n');
                     }
                 }
-                final String[] shown = concat(UiLogic.lines(out.toString()), thenStatusFile ? statusFromFile() : new String[0]);
+                final String[] shown = UiLogic.afterRestart(thenStatusFile ? statusFromFile() : new String[0], UiLogic.lines(out.toString()), LINES, CLIP);
                 final String[] cur = currentStatus();
                 EventQueue.invokeLater(new Runnable() {
-                    public void run() { msg.set(shown); status.set(cur); }
+                    public void run() { msg.set(shown); status.set(cur); busy(false); }
                 });
             }
         }.start();
+    }
+
+    /** Disables all buttons that start a script while one runs (no concurrent runs). */
+    private void busy(boolean b) {
+        for (int i = 0; i < actions.length; i++) actions[i].setEnabled(!b && writable);
+        for (int i = 0; i < saveButtons.length; i++) saveButtons[i].setEnabled(!b && writable);
     }
 
     private void refreshStatus() {
@@ -262,13 +270,6 @@ public class PanelControl extends AbstractKindlet {
         } catch (IOException e) {
             return UiLogic.statusLines(null, 0);
         }
-    }
-
-    private static String[] concat(String[] a, String[] b) {
-        String[] r = new String[a.length + b.length];
-        System.arraycopy(a, 0, r, 0, a.length);
-        System.arraycopy(b, 0, r, a.length, b.length);
-        return r;
     }
 
     private void save(boolean restart) {

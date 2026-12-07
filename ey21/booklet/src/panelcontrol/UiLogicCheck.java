@@ -14,6 +14,12 @@ public class UiLogicCheck {
         return b.toString();
     }
 
+    static String join(String[] a, int from, int to) {
+        String[] r = new String[to - from];
+        System.arraycopy(a, from, r, 0, r.length);
+        return join(r);
+    }
+
     public static void main(String[] args) throws Exception {
         eq("empty", "Not running (no status file)", join(UiLogic.statusLines("", 100)));
         eq("null", "Not running (no status file)", join(UiLogic.statusLines(null, 100)));
@@ -27,6 +33,12 @@ public class UiLogicCheck {
         eq("lines", "a|b", join(UiLogic.lines("a\n\n  b \r\n")));
         eq("clip", "abcdefg...", UiLogic.clip("abcdefghijklmnop", 10));
         eq("clip short", "abc", UiLogic.clip("abc", 10));
+        String err = "unauthorized (check token) while talking to the runner at http://192.168.178.20:8123/api/panel_control/kitchen";
+        String[] msg = UiLogic.afterRestart(UiLogic.statusLines("state=rejected\nlast_contact=99\nlast_error=" + err + "\n", 100),
+            new String[] { "Panel Control stopped", "Panel Control started: rejected" }, 6, 64);
+        if (msg.length > 6) throw new RuntimeException("FAIL too many rows");
+        eq("error visible", "Error: " + err, join(msg, 2, 4).replaceAll("\\|  ", ""));
+        eq("empty done", "Done", join(UiLogic.afterRestart(new String[0], new String[0], 6, 64)));
         Config c = new Config();
         if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
         c.setUrl("http://h:8123/x");

@@ -58,4 +58,30 @@ public class UiLogic {
         v.copyInto(r);
         return r;
     }
+
+    /** Hard-wraps each line at width (a long error must not be cut off). */
+    public static String[] wrap(String[] ls, int width) {
+        Vector v = new Vector();
+        for (int i = 0; i < ls.length; i++) {
+            String l = ls[i];
+            while (l.length() > width) { v.addElement(l.substring(0, width)); l = "  " + l.substring(width); }
+            v.addElement(l);
+        }
+        String[] r = new String[v.size()];
+        v.copyInto(r);
+        return r;
+    }
+
+    /** Message after Save and restart: status summary first (so the error is never the dropped line), then the script output; at most max rows. "Done" when both are empty. */
+    public static String[] afterRestart(String[] status, String[] scriptOut, int max, int width) {
+        String[] all = new String[status.length + scriptOut.length];
+        System.arraycopy(status, 0, all, 0, status.length);
+        System.arraycopy(scriptOut, 0, all, status.length, scriptOut.length);
+        String[] w = wrap(all, width);
+        if (w.length == 0) return new String[] { "Done" };
+        if (w.length <= max) return w;
+        String[] r = new String[max];
+        System.arraycopy(w, 0, r, 0, max);
+        return r;
+    }
 }
