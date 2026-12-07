@@ -57,7 +57,7 @@ HA shows a button "Toggle sleep" that locks the screen exactly like the power bu
 
 ## Panel Control booklet (optional)
 
-A library entry that configures and drives the agent on the device: main screen (status line, Start, Stop, Status on screen ON/OFF, Refresh, Settings) and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
+A library entry that configures and drives the agent on the device: main screen (a labelled Status area, an Output area, and the buttons Start, Stop, Status, Status on screen ON/OFF, Show config, Settings: everything the KUAL menu offers) and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
 
 Build: `sh booklet/build.sh` (needs podman or docker), `sh booklet/build.sh test` runs the config and UI-logic self-checks.
 
@@ -70,13 +70,13 @@ Deploy (keys and API jar come from the device, read-only, once):
 
 Hand-test checklist:
 - [ ] Opens from the library
-- [ ] Main shows the status line
-- [ ] Start, then Stop, change the status
+- [ ] Main shows the Status area (state, last contact, error) and the Output area; all seven buttons are visible without scrolling
+- [ ] Start returns within a few seconds (no endless "Working..."), Stop too, and the Status area changes; Status refreshes it
 - [ ] Status on screen ON and OFF work
 - [ ] Settings opens empty when `config` is missing
 - [ ] URL, token and device name can be typed with the keyboard, including an umlaut
 - [ ] Invalid URL or empty token blocks Save with a message
 - [ ] Save shows the restart hint
 - [ ] Save and restart shows the state and the agent error after the restart (e.g. wrong token)
-- [ ] KUAL "Show config" shows the saved file
+- [ ] Show config (booklet and KUAL) shows the saved file
 - [ ] A `config` edited over USB still loads

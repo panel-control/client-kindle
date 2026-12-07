@@ -3,9 +3,11 @@
 A Kindlet ("booklet") in the Kindle library that configures and drives the Control agent without a computer. It only talks to the runner through the existing interface: it runs `bin/start.sh|stop.sh|display-on.sh|display-off.sh|status.sh`, reads `/tmp/panel-control.status` and edits `/mnt/us/extensions/panel-control/config`. Deleting it leaves Control fully working (KUAL menu and USB editing stay).
 
 Screens (package `panelcontrol`, Java 1.4 source, Swing subset of the Kindlet toolkit, no timers):
-- Main: status (output of `status.sh`, refreshed at startup and on Refresh or after an action), Start, Stop, Status on screen ON/OFF, Refresh, Settings. Scripts run in a background thread; their output is shown under the buttons.
+- Main, top to bottom: a labelled Status area (output of `status.sh`: state, last contact, error; refreshed at startup, after every action and by the Status button), a labelled Output area (output of the last action), then Start, Stop, Status, Status on screen ON/OFF, Show config (config file content, token in plain text like KUAL) and Settings. Scripts run in a background thread with a 20 s limit.
 - Settings: URL, Token (hidden until Show), Device name, Send serial toggle; Save (blocked by `Config.validate()`, then says the agent needs a restart), Save and restart (stop.sh, start.sh, then state/last error from the status file), Back. Opens here directly when the config is missing or invalid.
 - The token appears only in the settings field, never in messages.
+
+Script runner: the output goes to `/tmp/panel-booklet.out` (stdin `/dev/null`), the app waits only for the shell. Reason: `start.sh` leaves a forked subshell holding a copy of the stdout pipe for as long as the agent runs, so reading a pipe to EOF hangs.
 
 Code: `PanelControl` (Kindlet and screens), `UiLogic` (pure status/age formatting, screen choice), `Config` (config file reader/writer, contract: `control/contract/config-file.md`).
 
