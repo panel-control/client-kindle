@@ -3,7 +3,7 @@ package panelcontrol;
 import java.io.*;
 import java.util.Vector;
 
-/** Reader/writer for the device config file, see control/contract/config-file.md. Java 1.4 source. */
+/** Reader/writer for the device config file, see contract/config-file.md. Java 1.4 source. */
 public class Config {
     private String url = "", token = "", deviceName = "";
     private boolean sendSerial = false;

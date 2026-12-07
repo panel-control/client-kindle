@@ -9,7 +9,7 @@ Files in this folder:
 
 ## Supported features (EY21, against the contract's capability catalog)
 
-Catalog, categories and meaning: `docs/superpowers/specs/2026-11-08-device-controls-design.md` ("Capability catalog"). This table is what the EY21 layer declares in `hello`. "Verified" means read or written on the real device; "to verify" means the source is standard or expected but has not been checked yet (the device was asleep when this table was written).
+Catalog, categories and meaning: the device-controls design spec in homeassistant-panel (docs/superpowers/specs) ("Capability catalog"). This table is what the EY21 layer declares in `hello`. "Verified" means read or written on the real device; "to verify" means the source is standard or expected but has not been checked yet (the device was asleep when this table was written).
 
 | Capability | Supported | Access | Device-specific implementation | Status / limits |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ Catalog, categories and meaning: `docs/superpowers/specs/2026-11-08-device-contr
 
 Identity for `hello.device`: `name` from `hostname` (to verify), `manufacturer` = Amazon, `model` hardcoded by the EY21 layer as `Kindle Paperwhite 1 (EY21)` with a sanity check that `/proc/cpuinfo` reports `MX50 YOSHIME`, `hw_version` = board id (not sent by default), `sw_version` from the `System Software Version:` line in `/etc/version.txt` (verified), `serial_number` from `/proc/usid` (only if the user opts in; never log it).
 
-Readable on the device but **not** in the catalog (so not exposed): auto-brightness flag (`flAuto`), powerd status text, firmware build date, the extra Wi-Fi details, `battery_mAH`. See `docs/future/control-v2.md` for the backlog. Adding any of these means extending the catalog first.
+Readable on the device but **not** in the catalog (so not exposed): auto-brightness flag (`flAuto`), powerd status text, firmware build date, the extra Wi-Fi details, `battery_mAH`. See homeassistant-panel docs/future/control-v2.md for the backlog. Adding any of these means extending the catalog first.
 
 ## 1. Device and environment
 
@@ -124,10 +124,10 @@ Observed timings (seconds after `powerButton 1`):
 | `nohup`, running scripts from `/mnt/us` directly | `nohup` does not exist (silent failure when stderr is redirected), `/mnt/us` blocks direct execution. Use `sh /mnt/us/script.sh >/dev/null 2>&1 &` |
 
 ### Consequence: no `lock` in v1 (decided 2026-11-15)
-After `powerButton 1` a locked EY21 can talk to HA for about a minute, then it suspends and is unreachable. Timed wake exists but Wi-Fi does not return while locked, so a locked device cannot poll HA without going `active` (screen redraw each cycle, cost unmeasured). A `lock` switch would strand the device, so Control v1 does not offer it. Bringing it back: `docs/future/control-v2.md`.
+After `powerButton 1` a locked EY21 can talk to HA for about a minute, then it suspends and is unreachable. Timed wake exists but Wi-Fi does not return while locked, so a locked device cannot poll HA without going `active` (screen redraw each cycle, cost unmeasured). A `lock` switch would strand the device, so Control v1 does not offer it. Bringing it back: homeassistant-panel docs/future/control-v2.md.
 
 ## 5. Open experiments (not done, in suggested order)
-Items 1-4 and 7 are lock/screensaver work (future, see `docs/future/control-v2.md`). Items 5 and 6 matter for v1.
+Items 1-4 and 7 are lock/screensaver work (future, see homeassistant-panel docs/future/control-v2.md). Items 5 and 6 matter for v1.
 1. Larger `rtcWakeup` values (e.g. 300, 900): does the wake time scale, or is ~100 s fixed?
 2. The other project's route: `rtcwake -d /dev/rtc1 -m mem -s N` or writing `rtc1/wakealarm` plus `echo mem > /sys/power/state`, with Wi-Fi handled manually. `rtcwake` exists. Invasive, test with recovery route ready.
 3. A wake-and-poll cycle: wake, `wakeUp 1`, connect, poll, re-lock with `powerButton 1`. Measure screen flash visibility and battery cost per cycle. This would enable remote unlock for a locked device (option B in the design discussion).

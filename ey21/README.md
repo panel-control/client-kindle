@@ -1,6 +1,6 @@
 # Panel Control for the Kindle Paperwhite 5 (EY21)
 
-A small shell agent that runs on the Kindle and connects it to Home Assistant: it reports hardware state (battery, brightness, ...) and carries out commands (e.g. set brightness). Brightness 0 turns the light off. Contract: `control/contract/README.md`. Home Assistant side: see the README of the HA integration in `control/custom_components/`.
+A small shell agent that runs on the Kindle and connects it to Home Assistant: it reports hardware state (battery, brightness, ...) and carries out commands (e.g. set brightness). Brightness 0 turns the light off. Contract: [contract](https://github.com/panel-control/contract). Home Assistant side: see the README of the HA integration in [ha-control](https://github.com/panel-control/ha-control).
 
 ## Prerequisites
 

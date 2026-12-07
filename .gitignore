@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+ey21/panel-control/display.on
+ey21/booklet/kdk/
+ey21/booklet/keys/

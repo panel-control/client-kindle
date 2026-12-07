@@ -1,5 +1,5 @@
 # Sourced helper library (POSIX sh / BusyBox ash 1.17). Defines functions only.
-# Contract: control/contract/README.md ("Parsing commands without jq").
+# Contract: contract/README.md ("Parsing commands without jq").
 
 json_str() {
   printf '"%s"' "$(printf '%s' "$1" | sed 's/[[:cntrl:]]//g; s/\\/\\\\/g; s/"/\\"/g' | tr -d '\n')"

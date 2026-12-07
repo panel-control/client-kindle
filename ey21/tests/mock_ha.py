@@ -9,7 +9,7 @@ import jsonschema
 
 scen_file, port_file, log_file = sys.argv[1:4]
 scen = json.load(open(scen_file))
-schema_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../contract/schema")
+schema_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../contract/schema")
 schemas = {n: json.load(open(os.path.join(schema_dir, n + ".schema.json"))) for n in ("hello", "state")}
 lock = threading.Lock()
 counts = {}

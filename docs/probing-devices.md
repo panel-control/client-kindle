@@ -55,7 +55,7 @@ echo "## tools";         which curl wget nc busybox
 2. Save the output as `devices/kindle-ey21/probe-output.txt` and redact identifiers first.
 3. Check the lipc names in the output against `devices/<device-id>/README.md` and update the table if they differ.
 
-### Lock probe (not in v1, see `docs/future/control-v2.md`)
+### Lock probe (not in v1, see homeassistant-panel docs/future/control-v2.md)
 
 Kept for when `lock` returns. The EY21 result is in `devices/kindle-ey21/README.md`.
 

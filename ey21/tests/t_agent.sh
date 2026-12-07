@@ -1,5 +1,5 @@
 #!/bin/sh
-# Agent loop against mock_ha.py. Needs python3 with jsonschema (PATH=control/.venv/bin:$PATH).
+# Agent loop against mock_ha.py. Needs python3 with jsonschema (PATH=.venv/bin:$PATH).
 here=$(cd "$(dirname "$0")" && pwd)
 AGENT="$here/../panel-control/bin/agent.sh"
 T=$(mktemp -d); MOCK_PID=; AGENT_PID=

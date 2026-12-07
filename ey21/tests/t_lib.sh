@@ -1,6 +1,6 @@
 #!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
-FIX="$here/../../../contract/fixtures/valid"
+FIX="$here/../../contract/fixtures/valid"
 . "$here/../panel-control/bin/lib.sh" || exit 1
 PATH="$here/stubs/busybox-tr:$PATH"   # tr without ranges/classes, like BusyBox 1.17
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT

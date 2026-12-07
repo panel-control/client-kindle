@@ -10,7 +10,7 @@ Screens (package `panelcontrol`, Java 1.4 source, Swing subset of the Kindlet to
 
 Script runner: the output goes to `/tmp/panel-booklet.out` (stdin `/dev/null`), the app waits only for the shell. Reason: `start.sh` leaves a forked subshell holding a copy of the stdout pipe for as long as the agent runs, so reading a pipe to EOF hangs.
 
-Code: `PanelControl` (Kindlet and screens), `UiLogic` (pure status/age formatting, screen choice), `Config` (config file reader/writer, contract: `control/contract/config-file.md`).
+Code: `PanelControl` (Kindlet and screens), `UiLogic` (pure status/age formatting, screen choice), `Config` (config file reader/writer, contract: `contract/config-file.md`).
 
 Build and test (podman or docker, from this folder):
 - `sh build.sh test` compiles `Config`, `UiLogic` and the two `*Check` classes at class major 48 and runs them (ConfigCheck against the contract fixtures). A compile error fails the run.

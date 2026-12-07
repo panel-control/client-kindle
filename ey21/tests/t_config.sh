@@ -1,7 +1,7 @@
 #!/bin/sh
 # load_config against the contract's golden config fixtures (contract/config-file.md)
 here=$(cd "$(dirname "$0")" && pwd)
-FIX="$here/../../../contract/config-fixtures"
+FIX="$here/../../contract/config-fixtures"
 . "$here/../panel-control/bin/lib.sh" || exit 1
 PATH="$here/stubs/busybox-tr:$PATH"
 FAILS=0; N=0

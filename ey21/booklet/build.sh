@@ -7,7 +7,7 @@ else echo "neither podman nor docker found" >&2; exit 1; fi
 if [ "$1" = test ]; then
   # Config and UiLogic have no KDK dependency: compile them with the Check classes at class major 48 and run against the contract fixtures
   $CT build -q -t panel-booklet-ey21 "$HERE/build" >/dev/null || { echo "image build failed" >&2; exit 1; }
-  $CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/../../../contract/config-fixtures:/fixtures:ro" panel-booklet-ey21 sh -c '
+  $CT run --rm $UNS --security-opt label=disable -v "$HERE/src:/src:ro" -v "$HERE/../../contract/config-fixtures:/fixtures:ro" panel-booklet-ey21 sh -c '
     set -e; rm -rf /tmp/t; mkdir /tmp/t
     javac -encoding UTF-8 -source 1.4 -target 1.4 -d /tmp/t /src/panelcontrol/Config.java /src/panelcontrol/ConfigCheck.java /src/panelcontrol/UiLogic.java /src/panelcontrol/UiLogicCheck.java
     java -cp /tmp/t panelcontrol.ConfigCheck /fixtures

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Panel Control agent (POSIX sh / BusyBox ash 1.17). Contract: control/contract/README.md.
+# Panel Control agent (POSIX sh / BusyBox ash 1.17). Contract: contract/README.md.
 # Env: PANEL_PID PANEL_CONFIG PANEL_STATUS PANEL_LOG PANEL_DISPLAY_FLAG PANEL_DISPLAY_MIN PANEL_TMP DEVICE_LAYER PANEL_BACKOFF_BASE PANEL_LOCKOUT_WAIT PANEL_AUTH_WAIT
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh" || exit 2
