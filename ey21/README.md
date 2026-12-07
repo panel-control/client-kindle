@@ -57,7 +57,7 @@ HA shows a button "Toggle sleep" that locks the screen exactly like the power bu
 
 ## Panel Control booklet (optional)
 
-A library entry that configures and drives the agent on the device: main screen (a labelled Status area, an Output area, and the buttons Start, Stop, Status, Status on screen ON/OFF, Show config, Settings: everything the KUAL menu offers) and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
+A library entry that configures and drives the agent on the device: main screen (buttons first in two columns: Start, Stop, Status, Settings, Status on screen ON/OFF, Show config, i.e. everything the KUAL menu offers; then a labelled Status area, an Output area and a `ui WxH` size line), Show config on its own screen and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
 
 Build: `sh booklet/build.sh` (needs podman or docker), `sh booklet/build.sh test` runs the config and UI-logic self-checks.
 
@@ -70,7 +70,7 @@ Deploy (keys and API jar come from the device, read-only, once):
 
 Hand-test checklist:
 - [ ] Opens from the library
-- [ ] Main shows the Status area (state, last contact, error) and the Output area; all seven buttons are visible without scrolling
+- [ ] Main shows all seven buttons, the Status area and the Output area are visible without scrolling (note the `ui WxH` line)
 - [ ] Start returns within a few seconds (no endless "Working..."), Stop too, and the Status area changes; Status refreshes it
 - [ ] Status on screen ON and OFF work
 - [ ] Settings opens empty when `config` is missing
@@ -78,5 +78,6 @@ Hand-test checklist:
 - [ ] Invalid URL or empty token blocks Save with a message
 - [ ] Save shows the restart hint
 - [ ] Save and restart shows the state and the agent error after the restart (e.g. wrong token)
-- [ ] Show config (booklet and KUAL) shows the saved file
+- [ ] Show config opens its own screen with the whole file (a long token fully readable), Back returns
+- [ ] Settings screen: all fields, Save, Save and restart and Back are visible without scrolling
 - [ ] A `config` edited over USB still loads

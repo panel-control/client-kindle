@@ -46,7 +46,7 @@ public class UiLogicCheck {
         StringBuffer tk = new StringBuffer();
         for (int i = 0; i < 180; i++) tk.append((char) ('a' + i % 26));
         String[] cv = UiLogic.configView("url=http://h\ntoken=" + tk + "\ndevice_name=k\nsend_serial=0\n", 64);
-        if (cv.length > 8) throw new RuntimeException("FAIL config view too tall: " + cv.length);
+        if (cv.length > 10) throw new RuntimeException("FAIL config view too tall for 10 rows: " + cv.length);
         String all = "";
         for (int i = 0; i < cv.length; i++) { if (cv[i].length() > 64) throw new RuntimeException("FAIL wide row"); all += cv[i]; }
         if (all.indexOf("token=" + tk + "device_name=k") < 0) throw new RuntimeException("FAIL token not fully visible");
