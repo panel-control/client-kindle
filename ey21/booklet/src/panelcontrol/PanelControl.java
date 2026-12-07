@@ -221,18 +221,31 @@ public class PanelControl extends AbstractKindlet {
         // no exec timeout: the scripts are bounded (start.sh waits at most ~3 s, stop.sh ~3 s)
         new Thread() {
             public void run() {
-                StringBuffer out = new StringBuffer();
-                for (int i = 0; i < scripts.length; i++) {
-                    try {
-                        out.append(exec(BIN + scripts[i])).append('\n');
-                    } catch (Exception e) {
-                        out.append(scripts[i] + " failed: " + e).append('\n');
+                String[] shown0, cur0 = null;
+                try {
+                    StringBuffer out = new StringBuffer();
+                    for (int i = 0; i < scripts.length; i++) {
+                        try {
+                            out.append(exec(BIN + scripts[i])).append('\n');
+                        } catch (Exception e) {
+                            out.append(scripts[i] + " failed: " + e).append('\n');
+                        }
                     }
+                    shown0 = UiLogic.afterRestart(thenStatusFile ? statusFromFile() : new String[0], UiLogic.lines(out.toString()), LINES, CLIP);
+                    cur0 = currentStatus();
+                } catch (Throwable t) { // never die silently: the buttons must come back
+                    shown0 = new String[] { UiLogic.clip("error: " + t, CLIP) };
                 }
-                final String[] shown = UiLogic.afterRestart(thenStatusFile ? statusFromFile() : new String[0], UiLogic.lines(out.toString()), LINES, CLIP);
-                final String[] cur = currentStatus();
+                final String[] shown = shown0, cur = cur0;
                 EventQueue.invokeLater(new Runnable() {
-                    public void run() { msg.set(shown); status.set(cur); busy(false); }
+                    public void run() {
+                        try {
+                            msg.set(shown);
+                            if (cur != null) status.set(cur);
+                        } finally {
+                            busy(false);
+                        }
+                    }
                 });
             }
         }.start();
