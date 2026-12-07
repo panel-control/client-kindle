@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
-Main-Class: spike.SpikeKindlet
-Implementation-Title: Panel Control Spike
-Implementation-Version: 0.1
+Main-Class: panelcontrol.PanelControl
+Implementation-Title: Panel Control
+Implementation-Version: 1.0
 Implementation-Vendor: homeassistant-panel
 Amazon-Cover-Image: cover.jpg
 Extension-List: SDK
