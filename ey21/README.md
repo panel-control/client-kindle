@@ -54,3 +54,29 @@ HA shows a button "Toggle sleep" that locks the screen exactly like the power bu
 - `backoff`: HA is down or the URL/IP is wrong or changed.
 - 409 responses (HA lost the session) recover automatically.
 - "Not started ... create config": the `config` file is missing or invalid.
+
+## Panel Control booklet (optional)
+
+A library entry that configures and drives the agent on the device: main screen (status line, Start, Stop, Status on screen ON/OFF, Refresh, Settings) and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
+
+Build: `sh booklet/build.sh` (needs podman or docker), `sh booklet/build.sh test` runs the config and UI-logic self-checks.
+
+Deploy (keys and API jar come from the device, read-only, once):
+1. `sh booklet/fetch-kdk.sh <ssh-host>`
+2. `sh booklet/fetch-keystore.sh <ssh-host>`
+3. `sh booklet/build.sh`
+4. `sh deploy-booklet.sh <ssh-host>` (stages the `.bin` in `/mnt/us/mrpackages/`, checks sha256, touches nothing else)
+5. On the Kindle: `;log mrpi` in the search bar (or KUAL, Helper, Install MR Packages), then open Panel Control from the library.
+
+Hand-test checklist:
+- [ ] Opens from the library
+- [ ] Main shows the status line
+- [ ] Start, then Stop, change the status
+- [ ] Status on screen ON and OFF work
+- [ ] Settings opens empty when `config` is missing
+- [ ] URL, token and device name can be typed with the keyboard, including an umlaut
+- [ ] Invalid URL or empty token blocks Save with a message
+- [ ] Save shows the restart hint
+- [ ] Save and restart shows the state and the agent error after the restart (e.g. wrong token)
+- [ ] KUAL "Show config" shows the saved file
+- [ ] A `config` edited over USB still loads
