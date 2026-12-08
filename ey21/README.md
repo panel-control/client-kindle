@@ -2,6 +2,8 @@
 
 A small shell agent that runs on the Kindle and connects it to Home Assistant: it reports hardware state (battery, brightness, ...) and carries out commands (e.g. set brightness). Brightness 0 turns the light off. Contract: [contract](https://github.com/panel-control/contract). Home Assistant side: see the README of the HA integration in [ha-control](https://github.com/panel-control/ha-control).
 
+Reference implementations: the [contract](https://github.com/panel-control/contract) is the spec, [server-reference](https://github.com/panel-control/server-reference) the reference server/simulator, [client-reference](https://github.com/panel-control/client-reference) the normative client example; this agent is the device-specific (EY21, busybox shell) implementation.
+
 ## Prerequisites
 
 - Jailbroken Kindle with KUAL installed.
@@ -23,6 +25,25 @@ Show config draws the passphrase on the e-ink panel; it stays visible until the 
 `https://` URLs with self-signed certificates fail (curl rc 60): use the plain `http://` LAN URL. IPv6 literal addresses are untested.
 
 The agent does not start on boot: start it from KUAL after every reboot.
+
+## Develop against the reference server
+
+Instead of the home Home Assistant, run [server-reference](https://github.com/panel-control/server-reference) on the dev machine (`uv pip install -e ../server-reference` in a venv, see the top-level README):
+
+```
+python -m panel_control_server run --host 0.0.0.0 --port 8123    # leave running
+python -m panel_control_server pair --url http://<dev-machine-ip>:8123   # prints entry, url, token
+```
+
+Put that `url` and `token` into the Kindle `config` (by hand or in the booklet Settings), start the agent, then drive it from the dev machine:
+
+```
+python -m panel_control_server devices          # bound device, last contact
+python -m panel_control_server state            # latest reported values
+python -m panel_control_server send e1 brightness 40    # also: sleep, refresh_screen, keep_awake true
+```
+
+The `/_sim/` admin API (used by `pair`, `send`, `state`) only accepts loopback, so run those commands on the same machine as the server.
 
 ## Sleep button
 

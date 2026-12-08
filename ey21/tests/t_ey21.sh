@@ -1,5 +1,5 @@
 #!/bin/sh
-# EY21 device layer tests: stubs + fixtures, no device. Integration at the end needs python3 + jsonschema.
+# EY21 device layer tests: stubs + fixtures, no device. Integration at the end needs the reference server (PATH=.venv/bin:$PATH).
 here=$(cd "$(dirname "$0")" && pwd)
 LAYER="$here/../panel-control/bin/ey21.sh"
 T=$(mktemp -d); MOCK_PID=; AGENT_PID=
@@ -175,17 +175,21 @@ for t in brightness_get_rounds brightness_set brightness_min_level battery_and_c
   refuses_non_ey21 missing_files_return_1 sensitive_values_not_in_stderr \
   display_draws_bottom_three_rows display_sanitizes_lines display_dash_line_never_option display_clear_blanks_three_rows display_without_fbink_is_silent; do "test_$t"; done
 
-# ---- integration: real agent.sh + real ey21.sh + stubs against mock_ha.py
+# ---- integration: real agent.sh + real ey21.sh + stubs against the reference server (panel_control_server fault/enable hooks)
 fx
 D="$T/int"; mkdir -p "$D"; LOG="$D/log"; : > "$LOG"
-HELLO='{"status":200,"body":{"contract":2,"heartbeat_s":2,"poll_wait_s":1,"config":{"config_rev":1,"enabled":["battery_level","brightness"],"interval_s":{}}}}'
-CMD='{"status":200,"body":{"config_rev":1,"commands":[{"id":"c1","capability":"brightness","value":50,"issued_at":1763200000}]}}'
-printf '{"hello":[%s],"state":[{"status":200,"body":{"config_rev":1}}],"commands":[%s,{"status":200,"body":{"config_rev":1,"commands":[]}}],"config":[{}]}' "$HELLO" "$CMD" > "$D/scen.json"
-python3 "$here/mock_ha.py" "$D/scen.json" "$D/port" "$LOG" >"$D/mock.out" 2>&1 & MOCK_PID=$!
-_i=0; while [ ! -f "$D/port" ] && [ $_i -lt 50 ]; do sleep 0.1; _i=$((_i+1)); done
-printf 'url = http://127.0.0.1:%s/\ntoken = Maple-Orbit-Tiger-Quilt-Ember\n' "$(cat "$D/port")" > "$D/config"
+PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
+python3 -m panel_control_server run --host 127.0.0.1 --port "$PORT" --state "$D/state.json" --request-log "$LOG" >"$D/srv.out" 2>&1 & MOCK_PID=$!
+PCS() { python3 -m panel_control_server --server "http://127.0.0.1:$PORT" "$@"; }
+_i=0; while ! PCS devices >/dev/null 2>&1 && [ $_i -lt 100 ]; do sleep 0.1; _i=$((_i+1)); done
+TOKEN=$(PCS pair | sed -n 's/^token=//p')
+PCS enable e1 battery_level brightness >/dev/null
+PCS fault hello '[{"patch":{"heartbeat_s":2,"poll_wait_s":1},"times":null}]' >/dev/null
+printf 'url = http://127.0.0.1:%s/\ntoken = %s\n' "$PORT" "$TOKEN" > "$D/config"
 PANEL_STATUS="$D/status" PANEL_CONFIG="$D/config" PANEL_TMP="$D/tmp" DEVICE_LAYER="$LAYER" PANEL_BACKOFF_BASE=1 PANEL_DEVICE_ID="$D/device.id" \
   sh "$here/../panel-control/bin/agent.sh" >"$D/agent.out" 2>&1 & AGENT_PID=$!
+_i=0; while [ $_i -lt 60 ] && ! grep -q '/state ' "$LOG"; do sleep 0.1; _i=$((_i+1)); done
+PCS send e1 brightness 50 >/dev/null
 _i=0; while [ $_i -lt 80 ] && ! grep -q 'flIntensity 12' "$STUB_LOG" 2>/dev/null; do sleep 0.1; _i=$((_i+1)); done
 sleep 1
 hello_line=$(grep '/hello ' "$LOG" | head -n 1)
