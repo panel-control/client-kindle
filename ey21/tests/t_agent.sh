@@ -163,6 +163,16 @@ test_401_sets_error_status() {
   check alive alive
   stop_all
 }
+test_401_reloads_edited_token() {
+  begin auth_reload; export PANEL_AUTH_WAIT=1
+  mk '{"status":401,"body":{"error":"unauthorized"}},'"$(helloE 1 '"brightness"')"; run
+  wait_for 'POST /api/panel_control/hello' 6   # agent has started with the old token
+  sed 's/^token = .*/token = Fresh-Token-Edited-Live/' "$PANEL_CONFIG" > "$PANEL_CONFIG.n" && mv "$PANEL_CONFIG.n" "$PANEL_CONFIG"
+  wait_for 'auth=Bearer Fresh-Token-Edited-Live' 8
+  check new_token_used has 'auth=Bearer Fresh-Token-Edited-Live'
+  export PANEL_AUTH_WAIT=30
+  stop_all
+}
 test_bad_config_exit_2() {
   begin badcfg; printf 'url = http://x\n' > "$PANEL_CONFIG"
   sh "$AGENT" >"$D/agent.out" 2>&1; rc=$?
@@ -415,7 +425,7 @@ test_event_log_exact_bounds() {
 for t in hello_then_state hello_body_has_catalog_ids_only_and_no_warmth state_only_enabled_ids \
   state_includes_time_and_not_virtual_or_write_only interval_respected command_applied_and_acked sleep_command_press_and_ack \
   undeclared_command_acked_not_ok dev_get_failure_sends_null config_rev_change_fetches_config \
-  409_triggers_new_hello html_error_body_backoff_no_crash unreachable_server_backoff 401_sets_error_status \
+  409_triggers_new_hello html_error_body_backoff_no_crash unreachable_server_backoff 401_sets_error_status 401_reloads_edited_token \
   command_forces_reread command_with_new_config_rev_not_lost no_tight_loop_on_junk_200 409_always_not_tight \
   device_id_generated_persisted_reused_regenerated token_with_quote_and_backslash_exact clock_jump_back_does_not_stall bad_clock_no_crash bad_config_exit_2 429_waits poll_wait_never_zero serial_only_with_opt_in crlf_config second_instance_is_not_this_task \
   event_log_content event_log_failure_then_online event_log_unreachable_401_429_409 event_log_bounded \
