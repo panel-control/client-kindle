@@ -279,7 +279,6 @@ public class PanelControl extends AbstractKindlet {
         setMsg = new LinesView(LINES).fonts(body, body);
         base = new JTextField(20);
         token = new JTextField(20);
-        device = new JTextField(20);
         tokenMask = new JLabel(" ");
         // looks like the text fields beside it: same frame and height
         tokenMask.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color.black, 1),
