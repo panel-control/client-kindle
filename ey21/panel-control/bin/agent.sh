@@ -95,7 +95,14 @@ case "$DEVICE_ID" in
        || die "cannot persist device id" ;;
 esac
 # token goes via a 0600 curl config file so it never shows up in `ps`
-( umask 077; printf 'header = "Authorization: Bearer %s"\nheader = "X-Panel-Device: %s"\n' "$(printf '%s' "$CFG_TOKEN" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$DEVICE_ID" > "$PANEL_TMP/curl.cfg" )
+write_curl_cfg() { ( umask 077; printf 'header = "Authorization: Bearer %s"\nheader = "X-Panel-Device: %s"\n' "$(printf '%s' "$CFG_TOKEN" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$DEVICE_ID" > "$PANEL_TMP/curl.cfg" ); }
+write_curl_cfg
+# a 401 re-reads the config, so a token edited while running is picked up without a restart
+reload_cfg() {
+  _o_url=$CFG_URL; _o_tok=$CFG_TOKEN; _o_name=$CFG_NAME; _o_ser=$CFG_SERIAL
+  if load_config "$PANEL_CONFIG" >/dev/null 2>&1; then write_curl_cfg
+  else CFG_URL=$_o_url; CFG_TOKEN=$_o_tok; CFG_NAME=$_o_name; CFG_SERIAL=$_o_ser; fi
+}
 
 safe_id() { case "$1" in ''|*[!a-z_]*) return 1 ;; esac; }
 
@@ -124,7 +131,7 @@ chk() {
          [ -z "$LASTFAIL" ] || { LASTFAIL=; plog online; }
          set_status running ""; return 0 ;;
     409) plog "409 re-hello"; NEED_HELLO=1; nap "$B409"; B409=$((B409*2)); [ $B409 -le 120 ] || B409=120; return 1 ;;
-    401) flog "unauthorized (check token)"; set_status error "unauthorized (check token)"; nap "$AUTH_WAIT"; return 1 ;;
+    401) flog "unauthorized (check token)"; set_status error "unauthorized (check token)"; nap "$AUTH_WAIT"; reload_cfg; return 1 ;;
     429) flog "locked out, wait ${LOCKOUT_WAIT}s"; set_status backoff "locked out"; nap "$LOCKOUT_WAIT"; return 1 ;;
     000) fail_soft "curl error $CURL_RC" ;;
     *) fail_soft "http $HTTP_CODE" ;;
