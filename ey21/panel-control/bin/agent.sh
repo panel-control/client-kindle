@@ -126,8 +126,8 @@ http_call() { # <method> <path> [body-file]
 
 # err_detail: " <error> (<detail>)" from a contract error body; empty for non-JSON bodies. Never the request, never the token.
 err_detail() {
-  _ec=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"error": *"\([^"]*\)".*/\1/p' | head -n 1 | tr -d '[:cntrl:]' | cut -c1-40)
-  _dd=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"detail": *"\([^"]*\)".*/\1/p' | head -n 1 | tr -d '[:cntrl:]' | cut -c1-120)
+  _ec=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"error": *"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/[[:cntrl:]]//g' | cut -c1-40)
+  _dd=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"detail": *"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/[[:cntrl:]]//g' | cut -c1-120)
   [ -z "$_ec" ] || printf ' %s' "$_ec"
   [ -z "$_dd" ] || printf ' (%s)' "$_dd"
 }
