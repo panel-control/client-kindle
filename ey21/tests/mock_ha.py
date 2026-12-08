@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Mock HA for agent tests: mock_ha.py <scenario.json> <port-file> <log-file>.
+Fixed routes /api/panel_control/<ep>; logs the X-Panel-Device header ("dev=<id>"), DEVICE-ERROR when it is not a lowercase UUID.
 Scenario: {"hello":[{"status":200,"body":{...}|"raw","delay":0}], "state":[...], "commands":[...], "config":[...]}
 Last entry of each list repeats. Empty command polls wait min(wait,2)s unless delay is given."""
-import json, os, sys, threading, time
+import json, os, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 import jsonschema
@@ -23,9 +24,15 @@ class H(BaseHTTPRequestHandler):
     def handle_any(self):
         u = urlparse(self.path)
         ep = u.path.rstrip("/").rsplit("/", 1)[-1]
+        if u.path.rstrip("/") != "/api/panel_control/" + ep:
+            log("ROUTE-ERROR %s" % u.path)
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n).decode() if n else ""
         log("%s %s auth=%s body=%s" % (self.command, self.path, self.headers.get("Authorization", ""), body))
+        dev = self.headers.get("X-Panel-Device", "")
+        log("dev=%s" % dev)
+        if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", dev):
+            log("DEVICE-ERROR %s" % ep)
         if not self.headers.get("Authorization", "").startswith("Bearer ") or " " in self.headers.get("Authorization", "")[7:]:
             log("AUTH-ERROR %s" % ep)
         if ep in schemas:

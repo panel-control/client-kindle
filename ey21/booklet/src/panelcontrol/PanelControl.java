@@ -46,7 +46,7 @@ public class PanelControl extends AbstractKindlet {
     private LinesView cfgView;
     private LinesView status, mainMsg, setMsg;
     private JButton[] actions, saveButtons; // disabled when the jailbreak failed; saveButtons: Save & restart, Status on screen
-    private JTextField base, path, token, device;
+    private JTextField base, token, device;
     private JPanel tokenHolder;
     private JLabel tokenMask;
     private JButton showBtn, serialBtn, displayBtn;
@@ -278,7 +278,6 @@ public class PanelControl extends AbstractKindlet {
     private void buildSettings() {
         setMsg = new LinesView(LINES).fonts(body, body);
         base = new JTextField(20);
-        path = new JTextField(20);
         token = new JTextField(20);
         device = new JTextField(20);
         tokenMask = new JLabel(" ");
@@ -303,7 +302,7 @@ public class PanelControl extends AbstractKindlet {
         tokenRow.add(showBtn, BorderLayout.EAST);
         settingsPanel = screen(new Component[] {
             header("Settings", back),
-            grid(new Component[] { field("Home Assistant", base), field("Path", path) }),
+            field("Home Assistant URL", base),
             field("Token (passphrase)", tokenRow), field("Device name", device),
             padTop(grid(new Component[] { serialBtn, displayBtn }), 16), rule(),
             grid(new Component[] { saveRestart, config }),
@@ -313,7 +312,6 @@ public class PanelControl extends AbstractKindlet {
         settingsPanel.setFocusable(true);
         ActionListener hideKb = new ActionListener() { public void actionPerformed(ActionEvent e) { settingsPanel.requestFocus(); } };
         base.addActionListener(hideKb);
-        path.addActionListener(hideKb);
         token.addActionListener(hideKb);
         device.addActionListener(hideKb);
         settingsPanel.addMouseListener(new MouseAdapter() { public void mousePressed(MouseEvent e) { settingsPanel.requestFocus(); } });
@@ -345,9 +343,7 @@ public class PanelControl extends AbstractKindlet {
     private void syncSerial() { serialBtn.setText("Send serial: " + (serial ? "ON" : "OFF")); }
 
     private void loadFields(Config c) {
-        String[] u = UiLogic.splitUrl(c.getUrl());
-        base.setText(u[0]);
-        path.setText(u[1].length() == 0 ? UiLogic.DEFAULT_PATH : u[1]);
+        base.setText(c.getUrl());
         token.setText(c.getToken());
         device.setText(c.getDeviceName());
         serial = c.getSendSerial();
@@ -453,10 +449,8 @@ public class PanelControl extends AbstractKindlet {
     }
 
     private void save() {
-        String urlBad = UiLogic.urlProblem(base.getText(), path.getText());
-        if (urlBad != null) { setMsg.set(urlBad); return; }
         Config c = new Config();
-        c.setUrl(UiLogic.joinUrl(base.getText(), path.getText()));
+        c.setUrl(base.getText().trim());
         c.setToken(token.getText());
         c.setDeviceName(device.getText());
         c.setSendSerial(serial);

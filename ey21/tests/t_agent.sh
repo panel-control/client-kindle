@@ -20,7 +20,7 @@ wait_for() { # <grep pattern in $LOG> <secs>
 wait_status() { _i=0; while [ $_i -lt $(($2*10)) ]; do grep -q -e "$1" "$STATUS" 2>/dev/null && return 0; sleep 0.1; _i=$((_i+1)); done; return 1; }
 
 # pieces for scenarios
-H() { printf '{"contract":1,"heartbeat_s":2,"poll_wait_s":1,"config":{"config_rev":%s,"enabled":[%s],"interval_s":{%s}}}' "$1" "$2" "$3"; }
+H() { printf '{"contract":2,"heartbeat_s":2,"poll_wait_s":1,"config":{"config_rev":%s,"enabled":[%s],"interval_s":{%s}}}' "$1" "$2" "$3"; }
 OKSTATE='{"status":200,"body":{"config_rev":1}}'
 NOCMD='{"status":200,"body":{"config_rev":1,"commands":[]}}'
 mk() { # <hello-entries> [state-entries] [commands-entries] [config-entries]
@@ -31,7 +31,9 @@ begin() { # <name>: new case dir, exports env for the agent
   D="$T/$1"; mkdir -p "$D/fake"; LOG="$D/log"; STATUS="$D/status"; : > "$LOG"
   export FAKE_DIR="$D/fake" PANEL_STATUS="$STATUS" PANEL_TMP="$D/tmp" PANEL_CONFIG="$D/config" \
     PANEL_LOG="$D/panel.log" PANEL_DISPLAY_FLAG="$D/display.on" PANEL_DISPLAY_MIN=1 \
-    DEVICE_LAYER="$here/fake_device.sh" PANEL_BACKOFF_BASE=1 PANEL_LOCKOUT_WAIT=2 PANEL_AUTH_WAIT=30
+    DEVICE_LAYER="$here/fake_device.sh" PANEL_BACKOFF_BASE=1 PANEL_LOCKOUT_WAIT=2 PANEL_AUTH_WAIT=30 \
+    PROC_ROOT="$D/proc" PANEL_DEVICE_ID="$D/device.id"
+  mkdir -p "$D/proc/sys/kernel/random"; cp "$here/fixtures/proc/sys/kernel/random/uuid" "$D/proc/sys/kernel/random/uuid"
   unset FAKE_FAIL_GET
 }
 start_mock() {
@@ -39,7 +41,7 @@ start_mock() {
   _i=0; while [ ! -f "$D/port" ] && [ $_i -lt 50 ]; do sleep 0.1; _i=$((_i+1)); done
   PORT=$(cat "$D/port")
 }
-write_cfg() { printf 'url = http://127.0.0.1:%s/api/panel_control/k/\ntoken = Maple-Orbit-Tiger-Quilt-Ember\n%s' "$PORT" "$1" > "$PANEL_CONFIG"; }
+write_cfg() { printf 'url = http://127.0.0.1:%s/\ntoken = Maple-Orbit-Tiger-Quilt-Ember\n%s' "$PORT" "$1" > "$PANEL_CONFIG"; }
 start_agent() { sh "$AGENT" >"$D/agent.out" 2>&1 & AGENT_PID=$!; }
 stop_all() {
   kill_agent; [ -n "$MOCK_PID" ] && kill "$MOCK_PID" 2>/dev/null
@@ -54,17 +56,17 @@ test_hello_then_state() {
   begin hello_state; mk "$(helloE 1 '"brightness"')"; run
   wait_for '^POST .*/state ' 6; wait_for '^GET .*/commands?wait=' 3
   check hello_first eq "$(head -n 1 "$LOG" | cut -c1-4)" POST
-  check hello_path has '^POST /api/panel_control/k/hello auth=Bearer Maple-Orbit-Tiger-Quilt-Ember body='
+  check hello_path has '^POST /api/panel_control/hello auth=Bearer Maple-Orbit-Tiger-Quilt-Ember body='
   check hello_before_state lt "$(before '/hello ')" "$(before '/state ')"
   check status_running statusHas '^state=running'
   check status_version statusHas '^agent_version=0.1.0'
   check status_contact statusHas '^last_contact=[0-9]'
-  check commands_after_state has '^GET /api/panel_control/k/commands?wait='
+  check commands_after_state has '^GET /api/panel_control/commands?wait='
   stop_all
 }
 test_hello_body_has_catalog_ids_only_and_no_warmth() {
   begin hello_body; mk "$(helloE 1 '"brightness"')"; run; wait_for '/hello ' 5
-  check hello_ids has 'body={"contract":1,"agent_version":"0.1.0","device":{"name":"FakeKindle".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
+  check hello_ids has 'body={"contract":2,"agent_version":"0.1.0","device":{"name":"FakeKindle".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
   check no_warmth hasnt warmth
   check no_serial hasnt serial_number
   stop_all
@@ -127,7 +129,7 @@ test_config_rev_change_fetches_config() {
   begin cfg_rev; mk "$(helloE 1 '"brightness"')" '{"status":200,"body":{"config_rev":2}}' "" \
     '{"status":200,"body":{"config_rev":2,"enabled":["battery_level"],"interval_s":{}}}'
   run; wait_for '/state .*"battery_level":80' 8
-  check config_fetched has '^GET /api/panel_control/k/config '
+  check config_fetched has '^GET /api/panel_control/config '
   check new_set has '/state .*"battery_level":80'
   stop_all
 }
@@ -178,7 +180,7 @@ test_429_waits() {
 }
 test_poll_wait_never_zero() {
   # interval 1 s but the state post takes 1.5 s: the unclamped wait would be <= 0
-  begin wait_min; mk '{"status":200,"body":{"contract":1,"heartbeat_s":60,"poll_wait_s":25,"config":{"config_rev":1,"enabled":["cpu_load"],"interval_s":{"cpu_load":1}}}}' \
+  begin wait_min; mk '{"status":200,"body":{"contract":2,"heartbeat_s":60,"poll_wait_s":25,"config":{"config_rev":1,"enabled":["cpu_load"],"interval_s":{"cpu_load":1}}}}' \
     '{"status":200,"delay":1.5,"body":{"config_rev":1}}'; run
   _i=0; while [ "$(cnt 'GET .*commands?')" -lt 2 ] && [ $_i -lt 80 ]; do sleep 0.1; _i=$((_i+1)); done
   check polled ge "$(cnt 'GET .*commands?')" 2
@@ -215,7 +217,7 @@ test_command_with_new_config_rev_not_lost() {
   run; wait_for '"acks":\[{"id":"c1","ok":true}\]' 8
   check applied grep -q '^brightness 40$' "$FAKE_DIR/set.log"
   check acked has '/state .*"acks":\[{"id":"c1","ok":true}\]'
-  check config_fetched has '^GET /api/panel_control/k/config '
+  check config_fetched has '^GET /api/panel_control/config '
   wait_for '/state .*"battery_level":80' 6
   check new_config_used has '/state .*"battery_level":80'
   stop_all
@@ -261,9 +263,25 @@ test_bad_clock_no_crash() {
 }
 test_token_with_quote_and_backslash_exact() {
   begin tokesc; mk "$(helloE 1 '"brightness"')"; start_mock
-  printf 'url = http://127.0.0.1:%s/api/panel_control/k/\ntoken = a"b\\c\n' "$PORT" > "$PANEL_CONFIG"
+  printf 'url = http://127.0.0.1:%s/\ntoken = a"b\\c\n' "$PORT" > "$PANEL_CONFIG"
   start_agent; wait_for '/hello ' 5
   check token_exact grep -F -q 'auth=Bearer a"b\c body=' "$LOG"
+  stop_all
+}
+test_device_id_generated_persisted_reused_regenerated() {
+  begin devid; mk "$(helloE 1 '"brightness"')"; run; wait_for '/state ' 6
+  check id_header_lowercased has '^dev=3f2504e0-4f89-41d3-9a0c-0305e82c3301$'
+  check id_file eq "$(cat "$PANEL_DEVICE_ID")" 3f2504e0-4f89-41d3-9a0c-0305e82c3301
+  stop_all
+  printf '11111111-2222-4333-8444-555555555555\n' > "$PANEL_DEVICE_ID"   # valid id wins over a new kernel uuid
+  : > "$LOG"; rm -f "$D/port"; run; wait_for '/state ' 6
+  check id_reused has '^dev=11111111-2222-4333-8444-555555555555$'
+  check id_reused_only hasnt '^dev=3f2504e0'
+  stop_all
+  printf 'garbage\n' > "$PANEL_DEVICE_ID"
+  : > "$LOG"; rm -f "$D/port"; run; wait_for '/state ' 6
+  check id_regenerated has '^dev=3f2504e0-4f89-41d3-9a0c-0305e82c3301$'
+  check id_regenerated_file eq "$(cat "$PANEL_DEVICE_ID")" 3f2504e0-4f89-41d3-9a0c-0305e82c3301
   stop_all
 }
 test_second_instance_is_not_this_task() { echo "SKIP second_instance (launcher, Task 4)"; }
@@ -399,7 +417,7 @@ for t in hello_then_state hello_body_has_catalog_ids_only_and_no_warmth state_on
   undeclared_command_acked_not_ok dev_get_failure_sends_null config_rev_change_fetches_config \
   409_triggers_new_hello html_error_body_backoff_no_crash unreachable_server_backoff 401_sets_error_status \
   command_forces_reread command_with_new_config_rev_not_lost no_tight_loop_on_junk_200 409_always_not_tight \
-  token_with_quote_and_backslash_exact clock_jump_back_does_not_stall bad_clock_no_crash bad_config_exit_2 429_waits poll_wait_never_zero serial_only_with_opt_in crlf_config second_instance_is_not_this_task \
+  device_id_generated_persisted_reused_regenerated token_with_quote_and_backslash_exact clock_jump_back_does_not_stall bad_clock_no_crash bad_config_exit_2 429_waits poll_wait_never_zero serial_only_with_opt_in crlf_config second_instance_is_not_this_task \
   event_log_content event_log_failure_then_online event_log_unreachable_401_429_409 event_log_bounded \
   display_inert_without_flag display_draws_coalesces_and_clears display_shows_error_state_immediately \
   display_shows_backoff_state display_shows_error_on_bad_config display_min_invalid_uses_default \

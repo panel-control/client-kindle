@@ -181,13 +181,13 @@ for t in brightness_get_rounds brightness_set brightness_min_level battery_and_c
 # ---- integration: real agent.sh + real ey21.sh + stubs against mock_ha.py
 fx
 D="$T/int"; mkdir -p "$D"; LOG="$D/log"; : > "$LOG"
-HELLO='{"status":200,"body":{"contract":1,"heartbeat_s":2,"poll_wait_s":1,"config":{"config_rev":1,"enabled":["battery_level","brightness"],"interval_s":{}}}}'
+HELLO='{"status":200,"body":{"contract":2,"heartbeat_s":2,"poll_wait_s":1,"config":{"config_rev":1,"enabled":["battery_level","brightness"],"interval_s":{}}}}'
 CMD='{"status":200,"body":{"config_rev":1,"commands":[{"id":"c1","capability":"brightness","value":50,"issued_at":1763200000}]}}'
 printf '{"hello":[%s],"state":[{"status":200,"body":{"config_rev":1}}],"commands":[%s,{"status":200,"body":{"config_rev":1,"commands":[]}}],"config":[{}]}' "$HELLO" "$CMD" > "$D/scen.json"
 python3 "$here/mock_ha.py" "$D/scen.json" "$D/port" "$LOG" >"$D/mock.out" 2>&1 & MOCK_PID=$!
 _i=0; while [ ! -f "$D/port" ] && [ $_i -lt 50 ]; do sleep 0.1; _i=$((_i+1)); done
-printf 'url = http://127.0.0.1:%s/api/panel_control/k/\ntoken = Maple-Orbit-Tiger-Quilt-Ember\n' "$(cat "$D/port")" > "$D/config"
-PANEL_STATUS="$D/status" PANEL_CONFIG="$D/config" PANEL_TMP="$D/tmp" DEVICE_LAYER="$LAYER" PANEL_BACKOFF_BASE=1 \
+printf 'url = http://127.0.0.1:%s/\ntoken = Maple-Orbit-Tiger-Quilt-Ember\n' "$(cat "$D/port")" > "$D/config"
+PANEL_STATUS="$D/status" PANEL_CONFIG="$D/config" PANEL_TMP="$D/tmp" DEVICE_LAYER="$LAYER" PANEL_BACKOFF_BASE=1 PANEL_DEVICE_ID="$D/device.id" \
   sh "$here/../panel-control/bin/agent.sh" >"$D/agent.out" 2>&1 & AGENT_PID=$!
 _i=0; while [ $_i -lt 80 ] && ! grep -q 'flIntensity 12' "$STUB_LOG" 2>/dev/null; do sleep 0.1; _i=$((_i+1)); done
 sleep 1

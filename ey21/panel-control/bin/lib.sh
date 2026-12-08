@@ -71,6 +71,8 @@ load_config() {
 $_lc_content
 EOF
   while :; do case "$CFG_URL" in */) CFG_URL=${CFG_URL%/} ;; *) break ;; esac; done
+  _lc_tail=${CFG_URL%/*}   # v1 url migration: drop a trailing /api/panel_control/<x>
+  case "$_lc_tail" in */api/panel_control) CFG_URL=${_lc_tail%/api/panel_control} ;; esac
   case "$CFG_URL" in http://?*|https://?*) ;; *) echo "config: url missing or not http(s)://"; return 1 ;; esac
   [ -n "$CFG_TOKEN" ] || { echo "config: token missing"; return 1; }
   return 0

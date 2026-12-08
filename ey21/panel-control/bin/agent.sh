@@ -1,6 +1,6 @@
 #!/bin/sh
 # Panel Control agent (POSIX sh / BusyBox ash 1.17). Contract: contract/README.md.
-# Env: PANEL_PID PANEL_CONFIG PANEL_STATUS PANEL_LOG PANEL_DISPLAY_FLAG PANEL_DISPLAY_MIN PANEL_TMP DEVICE_LAYER PANEL_BACKOFF_BASE PANEL_LOCKOUT_WAIT PANEL_AUTH_WAIT
+# Env: PANEL_PID PANEL_CONFIG PANEL_STATUS PANEL_LOG PANEL_DISPLAY_FLAG PANEL_DISPLAY_MIN PANEL_TMP DEVICE_LAYER PANEL_BACKOFF_BASE PANEL_LOCKOUT_WAIT PANEL_AUTH_WAIT PANEL_DEVICE_ID
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh" || exit 2
 AGENT_VERSION=0.1.0
@@ -9,6 +9,7 @@ PANEL_STATUS=${PANEL_STATUS:-/tmp/panel-control.status}
 PANEL_TMP=${PANEL_TMP:-/tmp/panel-control.d}
 PANEL_LOG=${PANEL_LOG:-/tmp/panel-control.log}
 PANEL_DISPLAY_FLAG=${PANEL_DISPLAY_FLAG:-/mnt/us/extensions/panel-control/display.on}
+PANEL_DEVICE_ID=${PANEL_DEVICE_ID:-/mnt/us/extensions/panel-control/device.id}   # persistent client state, not in config, never shipped by deploy.sh
 DISP_MIN=${PANEL_DISPLAY_MIN:-20}
 # The agent records its OWN pid: on BusyBox `sh agent.sh &` leaves $! pointing at a forked wrapper, not the agent.
 [ -n "${PANEL_PID:-}" ] && printf '%s\n' "$$" > "$PANEL_PID"
@@ -85,8 +86,16 @@ _why=$(cat "$PANEL_STATUS.err" 2>/dev/null); rm -f "$PANEL_STATUS.err"
 (umask 077; mkdir -p "$PANEL_TMP") || die "cannot create tmp dir"
 rm -f "$PANEL_TMP"/*
 trap 'rm -f "$PANEL_TMP"/*; rmdir "$PANEL_TMP" 2>/dev/null' EXIT
+# device id (contract config-file.md): keep a valid persisted one, else generate from the kernel uuid and write atomically
+DEVICE_ID=$(cat "$PANEL_DEVICE_ID" 2>/dev/null)
+case "$DEVICE_ID" in
+  [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+  *) DEVICE_ID=$(tr 'A-F' 'a-f' < "$(_proc)/sys/kernel/random/uuid" 2>/dev/null | tr -d '\n')
+     [ -n "$DEVICE_ID" ] && printf '%s\n' "$DEVICE_ID" > "$PANEL_DEVICE_ID.tmp" 2>/dev/null && mv "$PANEL_DEVICE_ID.tmp" "$PANEL_DEVICE_ID" 2>/dev/null \
+       || die "cannot persist device id" ;;
+esac
 # token goes via a 0600 curl config file so it never shows up in `ps`
-( umask 077; printf 'header = "Authorization: Bearer %s"\n' "$(printf '%s' "$CFG_TOKEN" | sed 's/\\/\\\\/g; s/"/\\"/g')" > "$PANEL_TMP/curl.cfg" )
+( umask 077; printf 'header = "Authorization: Bearer %s"\nheader = "X-Panel-Device: %s"\n' "$(printf '%s' "$CFG_TOKEN" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$DEVICE_ID" > "$PANEL_TMP/curl.cfg" )
 
 safe_id() { case "$1" in ''|*[!a-z_]*) return 1 ;; esac; }
 
@@ -96,10 +105,10 @@ http_call() { # <method> <path> [body-file]
   rm -f "$PANEL_TMP/resp"
   if [ "$1" = POST ]; then
     HTTP_CODE=$(curl -sS -m "$HTTP_T" --connect-timeout 5 -K "$PANEL_TMP/curl.cfg" -o "$PANEL_TMP/resp" \
-      -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$3" "$CFG_URL/$2" 2>/dev/null)
+      -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$3" "$CFG_URL/api/panel_control/$2" 2>/dev/null)
   else
     HTTP_CODE=$(curl -sS -m "$HTTP_T" --connect-timeout 5 -K "$PANEL_TMP/curl.cfg" -o "$PANEL_TMP/resp" \
-      -w '%{http_code}' "$CFG_URL/$2" 2>/dev/null)
+      -w '%{http_code}' "$CFG_URL/api/panel_control/$2" 2>/dev/null)
   fi
   CURL_RC=$?
   HTTP_T=10
@@ -181,7 +190,7 @@ json_hello() {
   done <<EOF
 $_idn
 EOF
-  printf '{"contract":1,"agent_version":"%s","device":{"name":%s,"manufacturer":%s,"model":%s,"sw_version":%s' \
+  printf '{"contract":2,"agent_version":"%s","device":{"name":%s,"manufacturer":%s,"model":%s,"sw_version":%s' \
     "$AGENT_VERSION" "$(json_str "$_name")" "$(json_str "$_man")" "$(json_str "$_model")" "$(json_str "$_sw")"
   [ -z "$_hw" ] || printf ',"hw_version":%s' "$(json_str "$_hw")"
   [ -z "$_mac" ] || printf ',"mac":%s' "$(json_str "$_mac")"

@@ -92,14 +92,22 @@ public class Config {
             else if (k.equals("device_name")) c.deviceName = v;
             else if (k.equals("send_serial") && v.equals("1")) c.sendSerial = true; // sticky, like load_config
         }
-        while (c.url.endsWith("/")) c.url = c.url.substring(0, c.url.length() - 1);
+        c.url = baseUrl(c.url);
         return c;
+    }
+
+    /** Trailing '/' removed, then a v1 suffix /api/panel_control/<x> stripped (config-file.md rule 6). */
+    static String baseUrl(String u) {
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        int last = u.lastIndexOf('/');
+        String suffix = "/api/panel_control";
+        if (last >= suffix.length() && u.substring(0, last).endsWith(suffix)) u = u.substring(0, last - suffix.length());
+        return u;
     }
 
     /** null when valid, else the reason (same rules as load_config). */
     public String validate() {
-        String u = url;
-        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        String u = baseUrl(url);
         boolean ok = (u.startsWith("http://") && u.length() > 7) || (u.startsWith("https://") && u.length() > 8);
         if (!ok) return "URL must start with http:// or https://";
         if (token.length() == 0) return "Token must not be empty";

@@ -150,7 +150,7 @@ ok deploy_refuses_dash_host test $rc -ne 0
 ok deploy_dash_host_no_ssh test ! -e "$D/ssh.log"
 
 # config.sample
-ok sample_url_line sh -c "grep -q '^#.*url *= *http://[0-9.]*:[0-9]*/api/panel_control/[a-z0-9_]*\$' '$PKG/config.sample'"
+ok sample_url_line sh -c "grep -q '^#.*url *= *http://[0-9.]*:[0-9]*\$' '$PKG/config.sample'"
 . "$BIN/lib.sh"
 sed 's/^#\(url\)/\1/; s/^#\(token\)/\1/' "$PKG/config.sample" > "$T/sample.cfg"
 ok sample_loads sh -c ". '$BIN/lib.sh'; load_config '$T/sample.cfg'"

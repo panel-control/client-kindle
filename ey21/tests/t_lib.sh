@@ -46,7 +46,7 @@ printf '\357\273\277# comment\r\n\r\nurl = "http://ha:8123/api/panel_control/k/"
 assert_eq crlf_has_cr 4 "$(grep -c "$(printf '\r')" "$TMP/crlf")"
 load_config "$TMP/crlf"; rc=$?
 assert_eq lc_rc 0 "$rc"
-assert_eq lc_url http://ha:8123/api/panel_control/k "$CFG_URL"
+assert_eq lc_url http://ha:8123 "$CFG_URL"   # v1 suffix migrated
 assert_eq lc_token Maple-Orbit-Tiger-Quilt-Ember "$CFG_TOKEN"
 assert_eq lc_serial "" "$CFG_SERIAL"
 
@@ -63,6 +63,11 @@ load_config "$TMP/c4"
 assert_eq inj_token "\$(touch $TMP/pwned1)" "$CFG_TOKEN"
 assert_eq inj_none "" "$(ls "$TMP" | grep pwned)"
 
+for u in http://h/api/panel_control http://h/api/panel_control/a/b http://h/x/api/panel_control/k//; do
+  printf 'url=%s\ntoken=t\n' "$u" > "$TMP/cm"; load_config "$TMP/cm"
+  case "$u" in *x/api*) w=http://h/x ;; *a/b) w=http://h/api/panel_control/a/b ;; *) w=$u ;; esac
+  assert_eq "mig_$u" "$w" "$CFG_URL"
+done
 printf '\357\273\277url=http://h/\ntoken=t\n' > "$TMP/c5"
 load_config "$TMP/c5"; assert_eq bom_first_line http://h "$CFG_URL"
 
