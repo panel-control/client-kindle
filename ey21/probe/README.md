@@ -40,7 +40,7 @@ Catalog, categories and meaning: the device-controls design spec in homeassistan
 | `mac_address` | yes | read | `/sys/class/net/wlan0/address` or `ifconfig wlan0` HWaddr | to verify (sensitive) |
 | `kernel_version` | yes | read | `uname -r` | verified (`2.6.31-rt11-lab126`) |
 
-Identity for `hello.device`: `name` from `hostname` (to verify), `manufacturer` = Amazon, `model` hardcoded by the EY21 layer as `Kindle Paperwhite 1 (EY21)` with a sanity check that `/proc/cpuinfo` reports `MX50 YOSHIME`, `hw_version` = board id (not sent by default), `sw_version` from the `System Software Version:` line in `/etc/version.txt` (verified), `serial_number` from `/proc/usid` (only if the user opts in; never log it).
+Identity for `hello.device` (no `name`: the device is named in Home Assistant): `manufacturer` = Amazon, `model` hardcoded by the EY21 layer as `Kindle Paperwhite 1 (EY21)` with a sanity check that `/proc/cpuinfo` reports `MX50 YOSHIME`, `hw_version` = board id (not sent by default), `sw_version` from the `System Software Version:` line in `/etc/version.txt` (verified), `serial_number` from `/proc/usid` (only if the user opts in; never log it).
 
 Readable on the device but **not** in the catalog (so not exposed): auto-brightness flag (`flAuto`), powerd status text, firmware build date, the extra Wi-Fi details, `battery_mAH`. See homeassistant-panel docs/future/control-v2.md for the backlog. Adding any of these means extending the catalog first.
 

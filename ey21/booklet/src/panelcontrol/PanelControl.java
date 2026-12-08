@@ -46,7 +46,7 @@ public class PanelControl extends AbstractKindlet {
     private LinesView cfgView;
     private LinesView status, mainMsg, setMsg;
     private JButton[] actions, saveButtons; // disabled when the jailbreak failed; saveButtons: Save & restart, Status on screen
-    private JTextField base, token, device;
+    private JTextField base, token;
     private JPanel tokenHolder;
     private JLabel tokenMask;
     private JButton showBtn, serialBtn, displayBtn;
@@ -303,7 +303,7 @@ public class PanelControl extends AbstractKindlet {
         settingsPanel = screen(new Component[] {
             header("Settings", back),
             field("Home Assistant URL", base),
-            field("Token (passphrase)", tokenRow), field("Device name", device),
+            field("Token (passphrase)", tokenRow),
             padTop(grid(new Component[] { serialBtn, displayBtn }), 16), rule(),
             grid(new Component[] { saveRestart, config }),
             padTop(setMsg, 12) });
@@ -313,7 +313,6 @@ public class PanelControl extends AbstractKindlet {
         ActionListener hideKb = new ActionListener() { public void actionPerformed(ActionEvent e) { settingsPanel.requestFocus(); } };
         base.addActionListener(hideKb);
         token.addActionListener(hideKb);
-        device.addActionListener(hideKb);
         settingsPanel.addMouseListener(new MouseAdapter() { public void mousePressed(MouseEvent e) { settingsPanel.requestFocus(); } });
     }
 
@@ -345,7 +344,6 @@ public class PanelControl extends AbstractKindlet {
     private void loadFields(Config c) {
         base.setText(c.getUrl());
         token.setText(c.getToken());
-        device.setText(c.getDeviceName());
         serial = c.getSendSerial();
         tokenShown = false;
         syncSerial();
@@ -452,7 +450,6 @@ public class PanelControl extends AbstractKindlet {
         Config c = new Config();
         c.setUrl(base.getText().trim());
         c.setToken(token.getText());
-        c.setDeviceName(device.getText());
         c.setSendSerial(serial);
         String bad = c.validate();
         if (bad != null) { setMsg.set(bad); return; }

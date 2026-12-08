@@ -22,7 +22,7 @@ EOT
   unset FBINK; : > "$D/fbink.log"
   export PANEL_LOG="$D/panel.log" PANEL_DISPLAY_FLAG="$D/display.on"
   export PANEL_PID="$D/pid" PANEL_STATUS="$D/status" PANEL_TMP="$D/tmp" PANEL_CONFIG="$D/config" EIPS="$D/eips" AGENT="$D/bin/agent.sh"
-  [ "$2" = nocfg ] || printf 'url = http://10.0.0.1:8123/api/x\r\ntoken = "abc123"\r\ndevice_name = Kit\r\n' > "$D/config"
+  [ "$2" = nocfg ] || printf 'url = http://10.0.0.1:8123/api/x\r\ntoken = "abc123"\r\n' > "$D/config"
 }
 fbstub() { # recording fbink stub for the primary path: one line per call, each argv in [ ]
   printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]" "$a"; done >> "%s"\necho >> "%s"\n' "$D/fbink.log" "$D/fbink.log" > "$D/fbink"
@@ -104,7 +104,7 @@ sh "$BIN/stop.sh" >/dev/null
 
 begin t7
 sh "$BIN/show-config.sh" >/dev/null
-ok show_config_plain_text sh -c "grep -q 'url=http://10.0.0.1:8123/api/x' '$D/eips.log' && grep -q 'token=abc123' '$D/eips.log' && grep -q 'name=Kit' '$D/eips.log'"
+ok show_config_plain_text sh -c "grep -q 'url=http://10.0.0.1:8123/api/x' '$D/eips.log' && grep -q 'token=abc123' '$D/eips.log'"
 begin t8 nocfg
 sh "$BIN/show-config.sh" >/dev/null
 ok show_config_missing has 'config.sample'
@@ -229,7 +229,7 @@ ok fb_no_config_rc eq $rc 1
 ok fb_no_config_message fbhas 'config.sample'
 begin f3; fbstub
 sh "$BIN/show-config.sh" >/dev/null
-ok fb_show_config_plain_text sh -c "grep -q 'url=http://10.0.0.1:8123/api/x' '$D/fbink.log' && grep -q 'token=abc123' '$D/fbink.log' && grep -q 'name=Kit' '$D/fbink.log'"
+ok fb_show_config_plain_text sh -c "grep -q 'url=http://10.0.0.1:8123/api/x' '$D/fbink.log' && grep -q 'token=abc123' '$D/fbink.log'"
 
 begin f4; fbstub
 msg=$(printf '0123456789%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13)

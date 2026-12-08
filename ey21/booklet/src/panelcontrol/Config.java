@@ -5,16 +5,14 @@ import java.util.Vector;
 
 /** Reader/writer for the device config file, see contract/config-file.md. Java 1.4 source. */
 public class Config {
-    private String url = "", token = "", deviceName = "";
+    private String url = "", token = "";
     private boolean sendSerial = false;
 
     public String getUrl() { return url; }
     public String getToken() { return token; }
-    public String getDeviceName() { return deviceName; }
     public boolean getSendSerial() { return sendSerial; }
     public void setUrl(String v) { url = clean(v); }
     public void setToken(String v) { token = clean(v); }
-    public void setDeviceName(String v) { deviceName = clean(v); }
     public void setSendSerial(boolean v) { sendSerial = v; }
 
     // a value is one line; CR/LF would corrupt the file
@@ -89,7 +87,6 @@ public class Config {
             String v = valueOf(line);
             if (k.equals("url")) c.url = v;
             else if (k.equals("token")) c.token = v;
-            else if (k.equals("device_name")) c.deviceName = v;
             else if (k.equals("send_serial") && v.equals("1")) c.sendSerial = true; // sticky, like load_config
         }
         c.url = baseUrl(c.url);
@@ -123,8 +120,8 @@ public class Config {
 
     /** Rewrites the known keys in place (all occurrences, so the result is unambiguous), keeps every other line, appends missing keys. */
     public void save(File f) throws IOException {
-        String[] keys = { "url", "token", "device_name", "send_serial" };
-        String[] vals = { enc(url), enc(token), enc(deviceName), sendSerial ? "1" : "0" };
+        String[] keys = { "url", "token", "send_serial" };
+        String[] vals = { enc(url), enc(token), sendSerial ? "1" : "0" };
         Vector lines = readLines(f);
         boolean[] seen = new boolean[keys.length];
         for (int i = 0; i < lines.size(); i++) {

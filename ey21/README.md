@@ -57,7 +57,7 @@ HA shows a button "Toggle sleep" that locks the screen exactly like the power bu
 
 ## Panel Control booklet (optional)
 
-A library entry that configures and drives the agent on the device: every screen starts with the app name "Panel Control" and the screen title, a compact button at its right. Main screen ("Status": agent state as a headline, Refresh top right, then Start | Stop, Settings; then the Output of the last action) and a "Settings" screen (Home Assistant URL, token, device name; Send serial | Status on screen toggles; Save & restart | View config file (own screen); Back top right). Together that is everything the KUAL menu offers. It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
+A library entry that configures and drives the agent on the device: every screen starts with the app name "Panel Control" and the screen title, a compact button at its right. Main screen ("Status": agent state as a headline, Refresh top right, then Start | Stop, Settings; then the Output of the last action) and a "Settings" screen (Home Assistant URL, token; Send serial | Status on screen toggles; Save & restart | View config file (own screen); Back top right). Together that is everything the KUAL menu offers. It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
 
 Build: `sh booklet/build.sh` (needs podman or docker), `sh booklet/build.sh test` runs the config and UI-logic self-checks.
 
@@ -91,7 +91,7 @@ Hand-test checklist:
 - [ ] Settings: Status on screen toggles ON and OFF, its label follows the flag file
 - [ ] Settings opens empty when `config` is missing
 - [ ] Settings shows the stored url in the single Home Assistant URL field (an old `/api/panel_control/<id>` suffix is already stripped)
-- [ ] URL, token and device name can be typed with the keyboard, including an umlaut
+- [ ] URL and token can be typed with the keyboard, including an umlaut
 - [ ] In a settings field, the keyboard's return key (or a tap on an empty spot) hides the keyboard and leaves the text unchanged
 - [ ] Invalid URL or empty token blocks Save & restart with a message
 - [ ] Save & restart writes the URL as `url=` and shows the state and the agent error after the restart (e.g. wrong token)

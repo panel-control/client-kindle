@@ -25,7 +25,7 @@ public class ConfigCheck {
 
     static String describe(Config c) {
         if (c.validate() != null) return "invalid";
-        return "url=" + c.getUrl() + "\ntoken=" + c.getToken() + "\ndevice_name=" + c.getDeviceName() + "\nsend_serial=" + (c.getSendSerial() ? "1" : "0");
+        return "url=" + c.getUrl() + "\ntoken=" + c.getToken() + "\nsend_serial=" + (c.getSendSerial() ? "1" : "0");
     }
 
     static void write(File f, String s) throws IOException {
@@ -68,11 +68,10 @@ public class ConfigCheck {
         String[] tokens = { "a=b==c", "q\"uote", "#hash", "sp ace", " lead and trail ", "\"wrapped\"", "\"", "ümlaut€" };
         for (int i = 0; i < tokens.length; i++) {
             Config c = valid();
-            c.setToken(tokens[i]); c.setDeviceName(tokens[i]); c.setSendSerial(true);
+            c.setToken(tokens[i]); c.setSendSerial(true);
             c.save(f);
             Config r = Config.load(f);
             eq("roundtrip token " + i, tokens[i], r.getToken());
-            eq("roundtrip name " + i, tokens[i], r.getDeviceName());
             ok("roundtrip serial " + i, r.getSendSerial());
             eq("roundtrip valid " + i, null, r.validate());
         }
@@ -85,7 +84,7 @@ public class ConfigCheck {
         Config c = Config.load(f);
         c.setUrl("http://new/"); c.setToken("n=1");
         c.save(f);
-        eq("preserve", "# my config\nfoo = bar\nurl=http://new/\n\njunk line\ntoken=n=1\n# trailing\ndevice_name=\nsend_serial=0\n", read(f));
+        eq("preserve", "# my config\nfoo = bar\nurl=http://new/\n\njunk line\ntoken=n=1\n# trailing\nsend_serial=0\n", read(f));
         eq("trailing slash on load", "http://new", Config.load(f).getUrl());
         ok("no temp files left", dir.listFiles().length == 1);
 

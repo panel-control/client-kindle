@@ -46,7 +46,7 @@ _trim() {
 
 # load_config <file>: parsed line by line, never sourced or eval'd.
 load_config() {
-  CFG_URL=; CFG_TOKEN=; CFG_NAME=; CFG_SERIAL=
+  CFG_URL=; CFG_TOKEN=; CFG_SERIAL=
   [ -r "$1" ] || { echo "config not readable: $1"; return 1; }
   _lc_bom=$(printf '\357\273\277')
   _lc_content=$(tr -d '\r' < "$1")
@@ -64,7 +64,6 @@ load_config() {
     case "$_lc_key" in
       url) CFG_URL=$_lc_val ;;
       token) CFG_TOKEN=$_lc_val ;;
-      device_name) CFG_NAME=$_lc_val ;;
       send_serial) [ "$_lc_val" = 1 ] && CFG_SERIAL=1 ;;
     esac
   done <<EOF

@@ -10,7 +10,6 @@ for c in "$FIX"/*.conf; do
   if load_config "$c" >/dev/null; then
     act="url=$CFG_URL
 token=$CFG_TOKEN
-device_name=$CFG_NAME
 send_serial=${CFG_SERIAL:-0}"
   else act=invalid; fi
   exp=$(cat "$FIX/$n.expected")

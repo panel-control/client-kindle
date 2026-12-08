@@ -66,7 +66,7 @@ test_hello_then_state() {
 }
 test_hello_body_has_catalog_ids_only_and_no_warmth() {
   begin hello_body; mk "$(helloE 1 '"brightness"')"; run; wait_for '/hello ' 5
-  check hello_ids has 'body={"contract":2,"agent_version":"0.2.0","device":{"name":"FakeKindle".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
+  check hello_ids has 'body={"contract":2,"agent_version":"0.2.0","device":{"manufacturer":"Amazon".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
   check no_warmth hasnt warmth
   check no_serial hasnt serial_number
   stop_all

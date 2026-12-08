@@ -1,5 +1,5 @@
 # EY21 (Kindle Paperwhite 1) device layer, sourced by agent.sh. Defines functions only.
-# Env for tests: PROC_ROOT SYS_ROOT ETC_ROOT EIPS FBINK; lipc/df/ifconfig/uname/hostname come from PATH.
+# Env for tests: PROC_ROOT SYS_ROOT ETC_ROOT EIPS FBINK; lipc/df/ifconfig/uname come from PATH.
 # BusyBox 1.17 ash: no [[ ]], no arrays, basic sed only.
 
 _proc() { printf '%s' "${PROC_ROOT:-/proc}"; }
@@ -40,8 +40,7 @@ _bright_pct() { # lipc 0..24 -> percent
 
 dev_identity() {
   _cpu=$(grep -c 'MX50 YOSHIME' "$(_proc)/cpuinfo" 2>/dev/null)
-  _h=$(hostname 2>/dev/null | sed 's/[[:cntrl:]]//g' | cut -c1-200)
-  printf 'name=%s\nmanufacturer=Amazon\n' "${_h:-Kindle}"
+  printf 'manufacturer=Amazon\n'
   if [ "${_cpu:-0}" -gt 0 ]; then printf 'model=Kindle Paperwhite 1 (EY21)\n'; else printf 'model=Unknown Kindle\n'; fi
   _sw=$(sed -n 's/^System Software Version:[[:space:]]*//p' "$(_etc)/version.txt" 2>/dev/null | head -n 1 \
     | awk '{for(i=1;i<=NF;i++) if ($i ~ /^[0-9]/) {print $i; exit}}')

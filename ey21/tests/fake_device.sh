@@ -1,7 +1,7 @@
 # Fake device layer for tests. Env: FAKE_DIR (state dir), FAKE_FAIL_GET (ids whose read fails).
 _proc() { printf '%s' "${PROC_ROOT:-/proc}"; }
 dev_identity() {
-  printf 'name=FakeKindle\nmanufacturer=Amazon\nmodel=Fake EY21\nsw_version=5.16.2\nmac=aa:bb:cc:dd:ee:ff\nserial_number=B0TESTSERIAL\n'
+  printf 'manufacturer=Amazon\nmodel=Fake EY21\nsw_version=5.16.2\nmac=aa:bb:cc:dd:ee:ff\nserial_number=B0TESTSERIAL\n'
 }
 dev_capabilities() {
   printf 'brightness\nbattery_level\ncpu_load\nrefresh_screen w\nsleep w\nclock_offset v\n'

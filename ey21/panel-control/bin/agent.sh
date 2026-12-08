@@ -178,20 +178,18 @@ reset_last() { for _id in $READABLE; do eval "last_$_id=; due_$_id=0"; done; }
 
 # ---- hello
 json_hello() {
-  _name=$(printf '%s' "${CFG_NAME}" | cut -c1-200)
   _man=; _model=; _sw=; _hw=; _mac=; _ser=; _idn=$(dev_identity)
   while IFS== read -r _k _v; do
     _v=$(printf '%s' "$_v" | cut -c1-200)
     case "$_k" in
-      name) [ -n "$CFG_NAME" ] || _name=$_v ;;
       manufacturer) _man=$_v ;; model) _model=$_v ;; sw_version) _sw=$_v ;;
       hw_version) _hw=$_v ;; mac) _mac=$_v ;; serial_number) _ser=$_v ;;
     esac
   done <<EOF
 $_idn
 EOF
-  printf '{"contract":2,"agent_version":"%s","device":{"name":%s,"manufacturer":%s,"model":%s,"sw_version":%s' \
-    "$AGENT_VERSION" "$(json_str "$_name")" "$(json_str "$_man")" "$(json_str "$_model")" "$(json_str "$_sw")"
+  printf '{"contract":2,"agent_version":"%s","device":{"manufacturer":%s,"model":%s,"sw_version":%s' \
+    "$AGENT_VERSION" "$(json_str "$_man")" "$(json_str "$_model")" "$(json_str "$_sw")"
   [ -z "$_hw" ] || printf ',"hw_version":%s' "$(json_str "$_hw")"
   [ -z "$_mac" ] || printf ',"mac":%s' "$(json_str "$_mac")"
   [ "$CFG_SERIAL" = 1 ] && [ -n "$_ser" ] && printf ',"serial_number":%s' "$(json_str "$_ser")"
