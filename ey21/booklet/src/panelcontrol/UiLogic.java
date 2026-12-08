@@ -12,6 +12,34 @@ public class UiLogic {
     /** First launch or broken config: open on Settings. */
     public static boolean startOnSettings(Config c) { return c.validate() != null; }
 
+    /** Path prefilled in Settings when the stored url has none (new device): the user only types the device id. */
+    public static final String DEFAULT_PATH = "/api/panel_control/";
+
+    /** Config url to {base, path}: the path starts at the first '/' after "scheme://", else it is empty. */
+    public static String[] splitUrl(String u) {
+        int s = u.indexOf("://");
+        int p = u.indexOf('/', s < 0 ? 0 : s + 3);
+        return p < 0 ? new String[] { u, "" } : new String[] { u.substring(0, p), u.substring(p) };
+    }
+
+    /** Settings fields back to one url: base without trailing '/', path with a leading '/' when not empty. */
+    public static String joinUrl(String base, String path) {
+        base = base.trim();
+        path = path.trim();
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        if (path.length() > 0 && !path.startsWith("/")) path = "/" + path;
+        return base + path;
+    }
+
+    /** Mistakes the URL fields allow but Config.validate cannot see: a path in the base field, a path without the device id. Null when fine. */
+    public static String urlProblem(String base, String path) {
+        String b = base.trim();
+        while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        if (splitUrl(b)[1].length() > 0) return "Home Assistant: only http://IP:port, the rest goes into Path";
+        if (joinUrl("", path).endsWith(DEFAULT_PATH)) return "Path: add the device id after " + DEFAULT_PATH;
+        return null;
+    }
+
     /** Non-empty lines of s. */
     public static String[] lines(String s) {
         Vector v = new Vector();
@@ -40,6 +68,21 @@ public class UiLogic {
         if (s.length() == 0 || s.length() > 12) return false;
         for (int i = 0; i < s.length(); i++) if (s.charAt(i) < '0' || s.charAt(i) > '9') return false;
         return true;
+    }
+
+    /** bin/status.sh output for the booklet: drops the "Panel Control: " prefix KUAL needs, says "running" once, capitalises each line. */
+    public static String[] statusView(String[] ls) {
+        String[] r = new String[ls.length];
+        for (int i = 0; i < ls.length; i++) {
+            String s = ls[i];
+            if (i == 0 && s.startsWith("Panel Control: ")) s = s.substring(15);
+            if (i == 0 && s.startsWith("running, state=")) {
+                String st = s.substring(15);
+                s = st.equals("running") ? "running" : "running (" + st + ")";
+            }
+            r[i] = s.length() == 0 ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        }
+        return r;
     }
 
     /** Status lines from the contents of /tmp/panel-control.status (null or empty: agent gone) and the current epoch seconds. */

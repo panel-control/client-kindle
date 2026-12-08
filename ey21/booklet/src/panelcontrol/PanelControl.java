@@ -4,22 +4,26 @@ import com.amazon.kindle.kindlet.AbstractKindlet;
 import com.amazon.kindle.kindlet.KindletContext;
 import ixtab.jailbreak.Jailbreak;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.EventQueue;
+import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.AllPermission;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -33,21 +37,24 @@ public class PanelControl extends AbstractKindlet {
     static final String BIN = DIR + "bin/";
     static final File CONFIG = new File(DIR + "config");
     static final String STATUS_FILE = "/tmp/panel-control.status";
+    static final File DISPLAY_FLAG = new File(DIR + "display.on"); // written by bin/display-on.sh, removed by display-off.sh
     static final int LINES = 4, CLIP = 64; // rows of the Status/Output/message areas; the config screen uses UiLogic.CONFIG_ROWS/CONFIG_WIDTH
 
     private Container root;
     private boolean writable = true;
     private JPanel mainPanel, settingsPanel, configPanel;
     private LinesView cfgView;
-    private JLabel diag;
     private LinesView status, mainMsg, setMsg;
-    private JButton[] actions, saveButtons; // disabled when the jailbreak failed
-    private JTextField url, token, device;
+    private JButton[] actions, saveButtons; // disabled when the jailbreak failed; saveButtons: Save & restart, Status on screen
+    private JTextField base, path, token, device;
     private JPanel tokenHolder;
     private JLabel tokenMask;
-    private JButton showBtn, serialBtn;
+    private JButton showBtn, serialBtn, displayBtn;
     private int busyCount = 0;
     private boolean tokenShown = false, serial = false;
+    // e-ink: hierarchy by size and weight only; the Kindle default font is bold, the body is set to plain
+    static final int MARGIN = 20, GAP = 10;
+    private static Font title, caption, headline, body;
 
     /** A few fixed text rows (a JLabel is one line). */
     static class LinesView extends JPanel {
@@ -72,6 +79,10 @@ public class PanelControl extends AbstractKindlet {
             for (int i = 0; i < rows.length; i++) rows[i].setText(i < ls.length ? UiLogic.clip(ls[i], CLIP) : " ");
         }
         void set(String s) { set(new String[] { s }); }
+        LinesView fonts(Font first, Font rest) {
+            for (int i = 0; i < rows.length; i++) rows[i].setFont(i == 0 ? first : rest);
+            return this;
+        }
         int rowCount() { return rows.length; }
     }
 
@@ -103,10 +114,13 @@ public class PanelControl extends AbstractKindlet {
         writable = jb == null;
         root = ctx.getRootContainer();
         root.setLayout(new BorderLayout());
-        diag = new JLabel("ui ?");
-        root.addComponentListener(new ComponentAdapter() {
-            public void componentResized(ComponentEvent e) { updateDiag(); }
-        });
+        // relative to the device default: the Kindle scales absolute point sizes about 3x
+        Font def = new JLabel().getFont();
+        float b = def.getSize2D();
+        title = def.deriveFont(Font.BOLD, b * 1.3f);
+        caption = def.deriveFont(Font.BOLD, b * 0.75f);
+        headline = def.deriveFont(Font.BOLD, b * 1.5f);
+        body = def.deriveFont(Font.PLAIN, b);
         buildMain();
         buildSettings();
         buildConfig();
@@ -128,13 +142,49 @@ public class PanelControl extends AbstractKindlet {
         root.add(p, BorderLayout.NORTH);
         root.validate();
         root.repaint();
-        updateDiag();
     }
 
-    /** Shows the real size of the Kindlet root container, to tune the layout from the device value. */
-    private void updateDiag() {
-        String t = "ui " + root.getWidth() + "x" + root.getHeight();
-        if (!t.equals(diag.getText())) diag.setText(t);
+    /** A whole screen: rows one under the other inside the page margin. */
+    private static JPanel screen(Component[] rows) {
+        JPanel p = stack(rows);
+        p.setBorder(BorderFactory.createEmptyBorder(MARGIN / 2, MARGIN, MARGIN, MARGIN));
+        return p;
+    }
+
+    private static JLabel text(String t, Font f, int top, int bottom) {
+        JLabel l = new JLabel(t);
+        l.setFont(f);
+        l.setBorder(BorderFactory.createEmptyBorder(top, 0, bottom, 0));
+        return l;
+    }
+
+    /** Small all-caps section caption with air above it. */
+    private static JLabel section(String t) { return text(t.toUpperCase(), caption, 18, 6); }
+
+    /** Same top on every screen: the app name as a small caption, then the screen title with a compact button at its right end. */
+    private static JPanel header(String t, JButton b) {
+        b.setPreferredSize(new Dimension(150, 48));
+        JPanel row = new JPanel(new BorderLayout(GAP, 0));
+        row.setBorder(BorderFactory.createEmptyBorder(0, 0, 14, 0));
+        row.add(text(t, title, 0, 0), BorderLayout.CENTER);
+        row.add(b, BorderLayout.EAST);
+        return stack(new Component[] { text("PANEL CONTROL", caption, 10, 2), row });
+    }
+
+    /** A 2 px black line across the screen. */
+    private static JPanel rule() {
+        JPanel p = new JPanel();
+        p.setBackground(Color.black);
+        p.setPreferredSize(new Dimension(1, 2));
+        JPanel w = new JPanel(new BorderLayout());
+        w.setBorder(BorderFactory.createEmptyBorder(GAP + 4, 0, GAP + 4, 0));
+        w.add(p, BorderLayout.CENTER);
+        return w;
+    }
+
+    private static JComponent padTop(JComponent c, int top) {
+        c.setBorder(BorderFactory.createEmptyBorder(top, 0, 0, 0));
+        return c;
     }
 
     private static JButton big(String text, final Runnable r) {
@@ -161,19 +211,15 @@ public class PanelControl extends AbstractKindlet {
         return top;
     }
 
-    private static JPanel row(String label, Component field) {
-        JPanel p = new JPanel(new BorderLayout());
-        JLabel l = new JLabel(label);
-        l.setPreferredSize(new Dimension(130, 40));
-        p.add(l, BorderLayout.WEST);
-        p.add(field, BorderLayout.CENTER);
-        return p;
+    /** A form field with its label above it (labels at the side were cut off: "Device..."). */
+    private static JPanel field(String label, Component field) {
+        return stack(new Component[] { text(label, caption, 14, 6), field });
     }
 
     /** Buttons in two equal columns (java.awt.GridLayout exists since AWT 1.0); an odd last cell stays empty. */
     private static JPanel grid(Component[] cs) {
         try {
-            JPanel p = new JPanel(new GridLayout((cs.length + 1) / 2, 2, 6, 6));
+            JPanel p = new JPanel(new GridLayout((cs.length + 1) / 2, 2, GAP, GAP));
             for (int i = 0; i < cs.length; i++) p.add(cs[i]);
             if (cs.length % 2 == 1) p.add(new JLabel(" "));
             return p;
@@ -182,36 +228,26 @@ public class PanelControl extends AbstractKindlet {
         }
     }
 
-    /*
-     * Height budget, main screen (the Kindlet root may be only ~600 px high, so everything is compact):
-     *   4 button rows x 58 px + 3 gaps x 6 px = 250
-     *   "Status" label 28 + 4 rows x 28 = 140
-     *   "Output" label 28 + 4 rows x 28 = 140
-     *   diagnostic "ui WxH" label 28
-     *   total 558 (label rows assumed 28 px). Settings: 28 + 3 x 40 + 3 button rows (3 x 58 + 12) + 4 x 28 = about 450.
-     *   Config screen: 28 + 12 x 28 + 58 = 422.
-     */
+    /* The Kindlet root is 758x899 on the EY21 (below the Kindle title and tool bars); check layouts with ey21/screenshot.sh. */
     private void buildMain() {
-        status = new LinesView(LINES);
-        mainMsg = new LinesView(LINES);
+        status = new LinesView(LINES).fonts(headline, body);
+        mainMsg = new LinesView(LINES).fonts(body, body);
         JButton start = big("Start", new Runnable() { public void run() { runScripts(new String[] { "start.sh" }, mainMsg, false); } });
         JButton stop = big("Stop", new Runnable() { public void run() { runScripts(new String[] { "stop.sh" }, mainMsg, false); } });
-        JButton st = big("Status", new Runnable() { public void run() { refreshStatus(); } });
-        JButton on = big("Status on screen ON", new Runnable() { public void run() { runScripts(new String[] { "display-on.sh" }, mainMsg, false); } });
-        JButton off = big("Status on screen OFF", new Runnable() { public void run() { runScripts(new String[] { "display-off.sh" }, mainMsg, false); } });
-        JButton config = big("Show config", new Runnable() { public void run() { showConfig(); } });
+        JButton st = big("Refresh", new Runnable() { public void run() { refreshStatus(); } });
         JButton settings = big("Settings", new Runnable() {
             public void run() { loadFields(Config.load(CONFIG)); setMsg.set(" "); show(settingsPanel); }
         });
-        actions = new JButton[] { start, stop, st, on, off };
-        mainPanel = stack(new Component[] { grid(new Component[] { start, stop, st, settings, on, off, config }),
-            new JLabel("Status"), status, new JLabel("Output"), mainMsg, diag });
+        actions = new JButton[] { start, stop, st };
+        mainPanel = screen(new Component[] { header("Status", st), status, rule(),
+            grid(new Component[] { start, stop }), padTop(stack(new Component[] { settings }), GAP),
+            section("Output"), mainMsg });
     }
 
     private void buildConfig() {
-        cfgView = new LinesView(UiLogic.CONFIG_ROWS);
-        JButton back = big("Back", new Runnable() { public void run() { cfgView.set(" "); show(mainPanel); } }); // token only held while viewed
-        configPanel = stack(new Component[] { new JLabel("Config"), cfgView, back });
+        cfgView = new LinesView(UiLogic.CONFIG_ROWS).fonts(body, body);
+        JButton back = big("Back", new Runnable() { public void run() { cfgView.set(" "); show(settingsPanel); } }); // token only held while viewed
+        configPanel = screen(new Component[] { header("Config file", back), cfgView });
     }
 
     /**
@@ -240,27 +276,47 @@ public class PanelControl extends AbstractKindlet {
     }
 
     private void buildSettings() {
-        setMsg = new LinesView(LINES);
-        url = new JTextField(20);
+        setMsg = new LinesView(LINES).fonts(body, body);
+        base = new JTextField(20);
+        path = new JTextField(20);
         token = new JTextField(20);
         device = new JTextField(20);
         tokenMask = new JLabel(" ");
+        // looks like the text fields beside it: same frame and height
+        tokenMask.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color.black, 1),
+            BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+        tokenMask.setPreferredSize(new Dimension(10, base.getPreferredSize().height));
         tokenHolder = new JPanel(new BorderLayout());
         showBtn = big("Show", new Runnable() { public void run() { tokenShown = !tokenShown; syncToken(); } });
         serialBtn = big("Send serial: OFF", new Runnable() { public void run() { serial = !serial; syncSerial(); } });
-        JButton save = big("Save", new Runnable() { public void run() { save(false); } });
-        JButton saveRestart = big("Save and restart", new Runnable() { public void run() { save(true); } });
+        displayBtn = big("Status on screen: OFF", new Runnable() {
+            public void run() { runScripts(new String[] { displayOn() ? "display-off.sh" : "display-on.sh" }, setMsg, false); }
+        });
+        JButton saveRestart = big("Save & restart", new Runnable() { public void run() { save(); } });
+        JButton config = big("View config file", new Runnable() { public void run() { showConfig(); } });
         JButton back = big("Back", new Runnable() {
             public void run() { mainMsg.set(" "); show(mainPanel); refreshStatus(); }
         });
-        JPanel tokenRow = new JPanel(new BorderLayout());
+        showBtn.setPreferredSize(new Dimension(130, base.getPreferredSize().height));
+        JPanel tokenRow = new JPanel(new BorderLayout(GAP, 0));
         tokenRow.add(tokenHolder, BorderLayout.CENTER);
-        settingsPanel = stack(new Component[] {
-            new JLabel("Settings"),
-            row("URL", url), row("Token", tokenRow), row("Device name", device),
-            grid(new Component[] { showBtn, serialBtn, save, saveRestart, back }),
-            setMsg });
-        saveButtons = new JButton[] { save, saveRestart }; // enabled only with permissions
+        tokenRow.add(showBtn, BorderLayout.EAST);
+        settingsPanel = screen(new Component[] {
+            header("Settings", back),
+            grid(new Component[] { field("Home Assistant", base), field("Path", path) }),
+            field("Token (passphrase)", tokenRow), field("Device name", device),
+            padTop(grid(new Component[] { serialBtn, displayBtn }), 16), rule(),
+            grid(new Component[] { saveRestart, config }),
+            padTop(setMsg, 12) });
+        saveButtons = new JButton[] { saveRestart, displayBtn }; // enabled only with permissions
+        // Enter in a field or a tap on an empty spot: focus leaves the field, so the Kindle hides its keyboard
+        settingsPanel.setFocusable(true);
+        ActionListener hideKb = new ActionListener() { public void actionPerformed(ActionEvent e) { settingsPanel.requestFocus(); } };
+        base.addActionListener(hideKb);
+        path.addActionListener(hideKb);
+        token.addActionListener(hideKb);
+        device.addActionListener(hideKb);
+        settingsPanel.addMouseListener(new MouseAdapter() { public void mousePressed(MouseEvent e) { settingsPanel.requestFocus(); } });
     }
 
     private void syncToken() {
@@ -280,17 +336,26 @@ public class PanelControl extends AbstractKindlet {
         settingsPanel.repaint();
     }
 
+    private static boolean displayOn() {
+        try { return DISPLAY_FLAG.exists(); } catch (SecurityException e) { return false; } // read-only: button is disabled anyway
+    }
+
+    private void syncDisplay() { displayBtn.setText("Status on screen: " + (displayOn() ? "ON" : "OFF")); }
+
     private void syncSerial() { serialBtn.setText("Send serial: " + (serial ? "ON" : "OFF")); }
 
     private void loadFields(Config c) {
-        url.setText(c.getUrl());
+        String[] u = UiLogic.splitUrl(c.getUrl());
+        base.setText(u[0]);
+        path.setText(u[1].length() == 0 ? UiLogic.DEFAULT_PATH : u[1]);
         token.setText(c.getToken());
         device.setText(c.getDeviceName());
         serial = c.getSendSerial();
         tokenShown = false;
         syncSerial();
+        syncDisplay();
         syncToken();
-        if (saveButtons != null) for (int i = 0; i < saveButtons.length; i++) saveButtons[i].setEnabled(writable);
+        if (saveButtons != null) for (int i = 0; i < saveButtons.length; i++) saveButtons[i].setEnabled(writable && busyCount == 0);
     }
 
     // ---------- actions
@@ -322,7 +387,8 @@ public class PanelControl extends AbstractKindlet {
                     public void run() {
                         try {
                             msg.set(shown);
-                            if (cur != null) status.set(cur);
+                            if (cur != null) status.set(UiLogic.statusView(cur));
+                            syncDisplay();
                         } finally {
                             busy(false);
                         }
@@ -355,7 +421,7 @@ public class PanelControl extends AbstractKindlet {
                 final String[] cur = cur0;
                 EventQueue.invokeLater(new Runnable() {
                     public void run() {
-                        try { status.set(cur); } finally { busy(false); }
+                        try { status.set(UiLogic.statusView(cur)); } finally { busy(false); }
                     }
                 });
             }
@@ -386,9 +452,11 @@ public class PanelControl extends AbstractKindlet {
         }
     }
 
-    private void save(boolean restart) {
+    private void save() {
+        String urlBad = UiLogic.urlProblem(base.getText(), path.getText());
+        if (urlBad != null) { setMsg.set(urlBad); return; }
         Config c = new Config();
-        c.setUrl(url.getText());
+        c.setUrl(UiLogic.joinUrl(base.getText(), path.getText()));
         c.setToken(token.getText());
         c.setDeviceName(device.getText());
         c.setSendSerial(serial);
@@ -400,8 +468,7 @@ public class PanelControl extends AbstractKindlet {
             setMsg.set(new String[] { "Save failed, old config kept:", String.valueOf(e.getMessage()) });
             return;
         }
-        if (restart) runScripts(new String[] { "stop.sh", "start.sh" }, setMsg, true);
-        else setMsg.set("Saved. Restart the agent to apply (agent reads config only at start)");
+        runScripts(new String[] { "stop.sh", "start.sh" }, setMsg, true);
     }
 
     // ---------- I/O

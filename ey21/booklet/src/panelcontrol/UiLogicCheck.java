@@ -21,6 +21,10 @@ public class UiLogicCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        eq("view running", "Running|Last contact 5 s ago", join(UiLogic.statusView(new String[] { "Panel Control: running, state=running", "last contact 5 s ago" })));
+        eq("view backoff", "Running (backoff)|No contact yet|Error: x", join(UiLogic.statusView(new String[] { "Panel Control: running, state=backoff", "no contact yet", "error: x" })));
+        eq("view stopped", "Not running", join(UiLogic.statusView(new String[] { "Panel Control: not running" })));
+        eq("view other", "Checking...|", join(UiLogic.statusView(new String[] { "Checking...", "" })));
         eq("empty", "Not running (no status file)", join(UiLogic.statusLines("", 100)));
         eq("null", "Not running (no status file)", join(UiLogic.statusLines(null, 100)));
         eq("ok", "State: ok|Last contact 12 s ago", join(UiLogic.statusLines("state=ok\nlast_contact=88\nlast_error=\n", 100)));
@@ -50,6 +54,21 @@ public class UiLogicCheck {
         String all = "";
         for (int i = 0; i < cv.length; i++) { if (cv[i].length() > UiLogic.CONFIG_WIDTH) throw new RuntimeException("FAIL wide row"); all += cv[i]; }
         if (all.indexOf("token=" + tk + "device_name=k") < 0) throw new RuntimeException("FAIL token not fully visible");
+        String u = "http://192.168.1.10:8123/api/panel_control/kitchen";
+        eq("split", "http://192.168.1.10:8123|/api/panel_control/kitchen", join(UiLogic.splitUrl(u)));
+        eq("round trip", u, UiLogic.joinUrl(UiLogic.splitUrl(u)[0], UiLogic.splitUrl(u)[1]));
+        eq("split no path", "http://h:8123|", join(UiLogic.splitUrl("http://h:8123")));
+        eq("split https", "https://ha.example.org|/api/panel_control/k", join(UiLogic.splitUrl("https://ha.example.org/api/panel_control/k")));
+        eq("split ipv6", "http://[::1]:8123|/api/x", join(UiLogic.splitUrl("http://[::1]:8123/api/x")));
+        eq("split empty", "|", join(UiLogic.splitUrl("")));
+        eq("join no path", "http://h:8123", UiLogic.joinUrl("http://h:8123", ""));
+        eq("join trailing slash", "http://h:8123/api/x", UiLogic.joinUrl("http://h:8123//", "/api/x"));
+        eq("join missing slash", "http://h:8123/api/x", UiLogic.joinUrl("http://h:8123", "api/x"));
+        eq("join ipv6", "http://[::1]:8123/api/x", UiLogic.joinUrl("http://[::1]:8123/", "api/x"));
+        if (UiLogic.urlProblem("http://h:8123/", "/api/panel_control/k") != null) throw new RuntimeException("FAIL urlProblem ok case");
+        if (UiLogic.urlProblem("http://h:8123/api/panel_control/k", "") == null) throw new RuntimeException("FAIL urlProblem path in base");
+        if (UiLogic.urlProblem("http://h:8123", UiLogic.DEFAULT_PATH) == null) throw new RuntimeException("FAIL urlProblem no device id");
+        if (UiLogic.urlProblem("http://h:8123", "api/panel_control/") == null) throw new RuntimeException("FAIL urlProblem no device id, no slash");
         Config c = new Config();
         if (!UiLogic.startOnSettings(c)) throw new RuntimeException("FAIL empty config opens main");
         c.setUrl("http://h:8123/x");

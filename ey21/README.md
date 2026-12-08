@@ -12,7 +12,7 @@ A small shell agent that runs on the Kindle and connects it to Home Assistant: i
 - `sh deploy.sh <ssh-host>` (GNU tar expected on the host) copies `panel-control/` to `/mnt/us/extensions/panel-control` (an existing `config` on the device is never touched), or
 - copy the `panel-control/` folder to `extensions/` over USB.
 
-Then copy `config.sample` to `config` (same folder) and fill in `url` and `token` from the HA pairing screen. `url` must contain an IP address, not a hostname: the Kindle cannot resolve `.local` names.
+Then copy `config.sample` to `config` (same folder) and fill in `url` and `token` from the HA pairing screen: `url` is the Base URL followed by the Path, e.g. `url=http://192.168.1.10:8123/api/panel_control/<id>` (the booklet Settings has the two as separate fields). `url` must contain an IP address, not a hostname: the Kindle cannot resolve `.local` names.
 
 ## Use
 
@@ -57,7 +57,7 @@ HA shows a button "Toggle sleep" that locks the screen exactly like the power bu
 
 ## Panel Control booklet (optional)
 
-A library entry that configures and drives the agent on the device: main screen (buttons first in two columns: Start, Stop, Status, Settings, Status on screen ON/OFF, Show config, i.e. everything the KUAL menu offers; then a labelled Status area, an Output area and a `ui WxH` size line), Show config on its own screen and a settings screen (URL, token, device name, send serial; Save, Save and restart). It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
+A library entry that configures and drives the agent on the device: every screen starts with the app name "Panel Control" and the screen title, a compact button at its right. Main screen ("Status": agent state as a headline, Refresh top right, then Start | Stop, Settings; then the Output of the last action) and a "Settings" screen (Home Assistant base URL | Path, token, device name; Send serial | Status on screen toggles; Save & restart | View config file (own screen); Back top right). Together that is everything the KUAL menu offers. It only calls `bin/*.sh`, reads the status file and edits `config`, so KUAL and USB editing keep working. Details, signing and permissions: [booklet/README.md](booklet/README.md).
 
 Build: `sh booklet/build.sh` (needs podman or docker), `sh booklet/build.sh test` runs the config and UI-logic self-checks.
 
@@ -65,19 +65,36 @@ Deploy (keys and API jar come from the device, read-only, once):
 1. `sh booklet/fetch-kdk.sh <ssh-host>`
 2. `sh booklet/fetch-keystore.sh <ssh-host>`
 3. `sh booklet/build.sh`
-4. `sh deploy-booklet.sh <ssh-host>` (stages the `.bin` in `/mnt/us/mrpackages/`, checks sha256, touches nothing else)
-5. On the Kindle: `;log mrpi` in the search bar (or KUAL, Helper, Install MR Packages), then open Panel Control from the library.
+4. `sh deploy-booklet.sh <ssh-host>` installs it, about 2-3 minutes, no tapping needed:
+   - stages the `.bin` in `/mnt/us/mrpackages/` (sha256 checked); refuses when MRPI is already running or other packages are staged, because MRPI installs every staged `.bin`;
+   - runs MRPI over SSH exactly like `;log mrpi` (`mrinstaller.sh launch_installer` with `/sbin` on the PATH, where upstart's `start`/`stop` live). The Kindle UI restarts;
+   - waits for the installer to finish and the home screen to come back, then checks that the installed `.azw2` matches the build and that MRPI logged `Success` in this run (else it prints the log of this run);
+   - starts the agent again if the UI restart killed it (an agent started from KUAL or the booklet is a child of the UI), as the `framework` user (uid 9000) like the booklet, because the booklet cannot see a root agent (`kill -0` fails) and would show `Not running`;
+   - opens the booklet (`lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.kindlet/<azw2>`). Just after the restart it can take a minute to appear; a second request meanwhile shows "Application Error", so only one is sent.
+
+   `--stage-only` keeps the old manual way: then `;log mrpi` in the search bar (or KUAL, Helper, Install MR Packages) and open Panel Control from the library.
+
+## Screenshot and tap (dev tools, for UI work by hand or by an AI agent)
+
+Run on the dev machine against an awake device (SSH over Wi-Fi). Start every session with `sh keep-awake.sh <ssh-host> on` (powerd `preventScreenSaver 1`; otherwise the Kindle locks after about 10 minutes and then suspends, which drops SSH) and end it with `off`. HA's keep_awake switch and Sleep button change the same value.
+
+- `sh screenshot.sh <ssh-host> [out.png]` saves what the panel shows as a grayscale PNG (default `ey21-screen.png`, 758x1024 in portrait). Read-only: it copies the visible framebuffer (`/dev/fb0`, 8 bpp, stride 768) and crops it with ImageMagick (`magick`) on the dev machine.
+- `sh tap.sh <ssh-host> <x> <y> [hold-seconds]` injects one finger tap into the touchscreen (`/dev/input/event0`), as if a person touched the panel. Needs `python3` on the dev machine. `x`/`y` are pixels of a portrait screenshot (0..757, 0..1023); a hold of 1 or more seconds is a long press.
+
+Loop: screenshot, read the PNG, pick a point inside the target, tap, wait 2-3 s for the e-ink redraw (Java UIs can take longer), screenshot again. Verified 2026-12-07 on the booklet (Refresh, Settings, Back). For booklet UI work: `sh booklet/build.sh && sh deploy-booklet.sh <ssh-host>`, then screenshot and tap. Caveats: the panel coordinates are fixed to portrait, so taps in a rotated (landscape) UI need conversion; taps go to whatever is on screen, so check the screenshot first and avoid View config file (it draws the token); screenshots may contain the URL or token, keep them off shared places.
 
 Hand-test checklist:
 - [ ] Opens from the library
-- [ ] Main shows all seven buttons, the Status area and the Output area are visible without scrolling (note the `ui WxH` line)
-- [ ] Start returns within a few seconds (no endless "Working..."), Stop too, and the Status area changes; Status refreshes it
-- [ ] Status on screen ON and OFF work
+- [ ] Every screen (Main "Status", "Settings", "Config file") starts with the same "PANEL CONTROL" line and its title row at the same height
+- [ ] Main shows the status headline, the four buttons and the Output area without scrolling
+- [ ] Start returns within a few seconds (no endless "Working..."), Stop too, and the status headline changes; Refresh (top right) refreshes it
+- [ ] Settings: Status on screen toggles ON and OFF, its label follows the flag file
 - [ ] Settings opens empty when `config` is missing
-- [ ] URL, token and device name can be typed with the keyboard, including an umlaut
-- [ ] Invalid URL or empty token blocks Save with a message
-- [ ] Save shows the restart hint
-- [ ] Save and restart shows the state and the agent error after the restart (e.g. wrong token)
-- [ ] Show config opens its own screen with the whole file (a long token fully readable), Back returns
-- [ ] Settings screen: all fields, Save, Save and restart and Back are visible without scrolling
+- [ ] Settings shows the stored url split into Home Assistant and Path; with no path the Path field shows `/api/panel_control/`
+- [ ] Base, path, token and device name can be typed with the keyboard, including an umlaut
+- [ ] In a settings field, the keyboard's return key (or a tap on an empty spot) hides the keyboard and leaves the text unchanged
+- [ ] Invalid URL or empty token blocks Save & restart with a message
+- [ ] Save & restart writes base + path as one `url=` and shows the state and the agent error after the restart (e.g. wrong token)
+- [ ] View config file opens its own screen with the whole file (a long token fully readable), Back (top right) returns to Settings
+- [ ] Settings screen: all fields, all six buttons (Back, Show, two toggles, Save & restart, View config file) and the message rows are visible without scrolling
 - [ ] A `config` edited over USB still loads
