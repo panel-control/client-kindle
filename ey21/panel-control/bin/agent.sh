@@ -3,7 +3,7 @@
 # Env: PANEL_PID PANEL_CONFIG PANEL_STATUS PANEL_LOG PANEL_DISPLAY_FLAG PANEL_DISPLAY_MIN PANEL_TMP DEVICE_LAYER PANEL_BACKOFF_BASE PANEL_LOCKOUT_WAIT PANEL_AUTH_WAIT PANEL_DEVICE_ID
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh" || exit 2
-AGENT_VERSION=0.3.0
+AGENT_VERSION=0.3.1
 PANEL_CONFIG=${PANEL_CONFIG:-/mnt/us/extensions/panel-control/config}
 PANEL_STATUS=${PANEL_STATUS:-/tmp/panel-control.status}
 PANEL_TMP=${PANEL_TMP:-/tmp/panel-control.d}
@@ -61,7 +61,7 @@ nap() {
 }
 # ---- event log in RAM: "HH:MM:SS message", never secrets; bounded (over 60 lines keeps the last 40)
 plog() {
-  _lm=$(printf '%s' "$1" | sed 's/[[:cntrl:]]//g' | cut -c1-80)
+  _lm=$(printf '%s' "$1" | sed 's/[[:cntrl:]]//g' | cut -c1-160)
   printf '%s %s\n' "$(date +%H:%M:%S)" "$_lm" >> "$PANEL_LOG" 2>/dev/null || return 0
   if [ "$(wc -l < "$PANEL_LOG" 2>/dev/null)" -gt 60 ] 2>/dev/null; then
     tail -n 40 "$PANEL_LOG" > "$PANEL_LOG.tmp" 2>/dev/null && mv "$PANEL_LOG.tmp" "$PANEL_LOG" 2>/dev/null
@@ -107,8 +107,9 @@ reload_cfg() {
 safe_id() { case "$1" in ''|*[!a-z_]*) return 1 ;; esac; }
 
 # ---- the single HTTP function: sets HTTP_CODE (000 on curl failure) and HTTP_BODY
-HTTP_T=10; HTTP_CODE=000; HTTP_BODY=; CURL_RC=0
+HTTP_T=10; HTTP_CODE=000; HTTP_BODY=; CURL_RC=0; HTTP_EP=
 http_call() { # <method> <path> [body-file]
+  HTTP_EP=${2%%\?*}
   rm -f "$PANEL_TMP/resp"
   if [ "$1" = POST ]; then
     HTTP_CODE=$(curl -sS -m "$HTTP_T" --connect-timeout 5 -K "$PANEL_TMP/curl.cfg" -o "$PANEL_TMP/resp" \
@@ -123,6 +124,14 @@ http_call() { # <method> <path> [body-file]
   HTTP_BODY=$(cat "$PANEL_TMP/resp" 2>/dev/null)
 }
 
+# err_detail: " <error> (<detail>)" from a contract error body; empty for non-JSON bodies. Never the request, never the token.
+err_detail() {
+  _ec=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"error": *"\([^"]*\)".*/\1/p' | head -n 1 | tr -d '[:cntrl:]' | cut -c1-40)
+  _dd=$(printf '%s' "$HTTP_BODY" | sed -n 's/.*"detail": *"\([^"]*\)".*/\1/p' | head -n 1 | tr -d '[:cntrl:]' | cut -c1-120)
+  [ -z "$_ec" ] || printf ' %s' "$_ec"
+  [ -z "$_dd" ] || printf ' (%s)' "$_dd"
+}
+
 # chk: call after http_call. 0 on 200; otherwise sets status, waits as needed, returns 1.
 BO=$BO_BASE; NEED_HELLO=1; B409=1; APPLIED=0
 chk() {
@@ -131,15 +140,15 @@ chk() {
          [ -z "$LASTFAIL" ] || { LASTFAIL=; plog online; }
          set_status running ""; return 0 ;;
     409) plog "409 re-hello"; NEED_HELLO=1; nap "$B409"; B409=$((B409*2)); [ $B409 -le 120 ] || B409=120; return 1 ;;
-    401) flog "unauthorized (check token)"; set_status error "unauthorized (check token)"; nap "$AUTH_WAIT"; reload_cfg; return 1 ;;
+    401) flog "$HTTP_EP: http 401 unauthorized (check token)"; set_status error "$HTTP_EP: http 401 unauthorized (check token)"; nap "$AUTH_WAIT"; reload_cfg; return 1 ;;
     429) flog "locked out, wait ${LOCKOUT_WAIT}s"; set_status backoff "locked out"; nap "$LOCKOUT_WAIT"; return 1 ;;
-    000) fail_soft "curl error $CURL_RC" ;;
-    *) fail_soft "http $HTTP_CODE" ;;
+    000) fail_soft "$HTTP_EP: curl error $CURL_RC" ;;
+    *) fail_soft "$HTTP_EP: http $HTTP_CODE$(err_detail)" ;;
   esac
   return 1
 }
 fail_soft() { # <reason>: backoff, doubling to 120 s
-  case "$1" in "curl error"*) flog "HA unreachable, retry in ${BO}s" ;; *) flog "$1, retry in ${BO}s" ;; esac
+  case "$1" in *"curl error "*) flog "${1%%: *}: HA unreachable (curl ${1##* }), retry in ${BO}s" ;; *) flog "$1, retry in ${BO}s" ;; esac
   set_status backoff "$1"; nap "$BO"; BO=$((BO*2)); [ $BO -le 120 ] || BO=120
 }
 

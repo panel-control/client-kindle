@@ -63,14 +63,14 @@ test_hello_then_state() {
   check hello_path has "^POST /api/panel_control/hello auth=Bearer $TOKEN body="
   check hello_before_state lt "$(before '/hello ')" "$(before '/state ')"
   check status_running statusHas '^state=running'
-  check status_version statusHas '^agent_version=0.3.0'
+  check status_version statusHas '^agent_version=0.3.1'
   check status_contact statusHas '^last_contact=[0-9]'
   check commands_after_state has '^GET /api/panel_control/commands?wait='
   stop_all
 }
 test_hello_body_has_catalog_ids_only_and_no_warmth() {
   begin hello_body; mk brightness; run; wait_for '/hello ' 5
-  check hello_ids has 'body={"contract":2,"agent_version":"0.3.0","device":{"manufacturer":"Amazon".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
+  check hello_ids has 'body={"contract":2,"agent_version":"0.3.1","device":{"manufacturer":"Amazon".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
   check no_warmth hasnt warmth
   check no_serial hasnt serial_number
   stop_all
@@ -299,7 +299,6 @@ test_device_id_generated_persisted_reused_regenerated() {
   check id_regenerated_file eq "$(cat "$PANEL_DEVICE_ID")" 3f2504e0-4f89-41d3-9a0c-0305e82c3301
   stop_all
 }
-test_second_instance_is_not_this_task() { echo "SKIP second_instance (launcher, Task 4)"; }
 
 plog_has() { grep -q -e "$1" "$PANEL_LOG"; }
 plog_hasnt() { ! grep -q -e "$1" "$PANEL_LOG" 2>/dev/null; }
@@ -317,9 +316,16 @@ test_event_log_content() {
   for _s in "$TOKEN" B0TESTSERIAL aa:bb 'token' 127.0.0.1 '"value"'; do check "log_no_secret_$_s" plog_hasnt "$_s"; done
   stop_all
 }
+test_error_detail_in_log_and_status() {
+  begin errdet; fh '{"status":400,"body":{"error":"invalid_payload","detail":"bad device"}}'; run; wait_status 'last_error=.*invalid_payload' 8
+  check log_detail plog_has ' hello: http 400 invalid_payload (bad device), retry in 1s$'
+  check status_detail statusHas '^last_error=hello: http 400 invalid_payload (bad device)$'
+  check no_token_in_status sh -c "! grep -q -e '$TOKEN' '$STATUS' '$PANEL_LOG'"
+  stop_all
+}
 test_event_log_failure_then_online() {
   begin evfail; fh '{"status":500,"body":"x"}'; run; wait_for '/state ' 8; sleep 1
-  check log_http_500 plog_has ' http 500, retry in 1s$'
+  check log_http_500 plog_has ' hello: http 500, retry in 1s$'
   check log_online plog_has ' online$'
   check log_online_after_failure lt "$(grep -n 'http 500' "$PANEL_LOG" | head -n 1 | cut -d: -f1)" "$(grep -n ' online$' "$PANEL_LOG" | head -n 1 | cut -d: -f1)"
   check log_online_once eq "$(grep -c ' online$' "$PANEL_LOG")" 1
@@ -327,10 +333,11 @@ test_event_log_failure_then_online() {
 }
 test_event_log_unreachable_401_429_409() {
   begin evunr; PORT=1; TOKEN=x; write_cfg ""; start_agent; sleep 2
-  check log_unreachable plog_has ' HA unreachable, retry in 1s$'
+  check log_unreachable plog_has ' hello: HA unreachable (curl [0-9]*), retry in 1s$'
   stop_all
   begin ev401; CFG_TOKEN=Not-A-Paired-Token; run; sleep 2
-  check log_401 plog_has ' unauthorized (check token)$'
+  check log_401 plog_has ' hello: http 401 unauthorized (check token)$'
+  check status_401 statusHas '^last_error=hello: http 401 unauthorized (check token)$'
   check log_401_once eq "$(grep -c unauthorized "$PANEL_LOG")" 1
   stop_all
   begin ev429; fh '{"status":429,"body":{"error":"locked_out"}}'; run; sleep 1
@@ -432,7 +439,7 @@ for t in hello_then_state hello_body_has_catalog_ids_only_and_no_warmth state_on
   undeclared_command_acked_not_ok dev_get_failure_sends_null config_rev_change_fetches_config \
   409_triggers_new_hello html_error_body_backoff_no_crash unreachable_server_backoff 401_sets_error_status 401_reloads_edited_token \
   command_forces_reread command_with_new_config_rev_not_lost no_tight_loop_on_junk_200 409_always_not_tight \
-  device_id_generated_persisted_reused_regenerated token_with_quote_and_backslash_exact clock_jump_back_does_not_stall bad_clock_no_crash bad_config_exit_2 429_waits poll_wait_never_zero serial_only_with_opt_in crlf_config second_instance_is_not_this_task \
+  device_id_generated_persisted_reused_regenerated token_with_quote_and_backslash_exact clock_jump_back_does_not_stall bad_clock_no_crash bad_config_exit_2 429_waits poll_wait_never_zero serial_only_with_opt_in crlf_config error_detail_in_log_and_status \
   event_log_content event_log_failure_then_online event_log_unreachable_401_429_409 event_log_bounded \
   display_inert_without_flag display_draws_coalesces_and_clears display_shows_error_state_immediately \
   display_shows_backoff_state display_shows_error_on_bad_config display_min_invalid_uses_default \

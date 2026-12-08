@@ -380,7 +380,7 @@ public class PanelControl extends AbstractKindlet {
                     public void run() {
                         try {
                             msg.set(shown);
-                            if (cur != null) status.set(UiLogic.statusView(cur));
+                            if (cur != null) status.set(UiLogic.wrap(UiLogic.statusView(cur), CLIP));
                             syncDisplay();
                         } finally {
                             busy(false);
@@ -414,7 +414,7 @@ public class PanelControl extends AbstractKindlet {
                 final String[] cur = cur0;
                 EventQueue.invokeLater(new Runnable() {
                     public void run() {
-                        try { status.set(UiLogic.statusView(cur)); } finally { busy(false); }
+                        try { status.set(UiLogic.wrap(UiLogic.statusView(cur), CLIP)); } finally { busy(false); }
                     }
                 });
             }
