@@ -59,14 +59,14 @@ test_hello_then_state() {
   check hello_path has '^POST /api/panel_control/hello auth=Bearer Maple-Orbit-Tiger-Quilt-Ember body='
   check hello_before_state lt "$(before '/hello ')" "$(before '/state ')"
   check status_running statusHas '^state=running'
-  check status_version statusHas '^agent_version=0.1.0'
+  check status_version statusHas '^agent_version=0.2.0'
   check status_contact statusHas '^last_contact=[0-9]'
   check commands_after_state has '^GET /api/panel_control/commands?wait='
   stop_all
 }
 test_hello_body_has_catalog_ids_only_and_no_warmth() {
   begin hello_body; mk "$(helloE 1 '"brightness"')"; run; wait_for '/hello ' 5
-  check hello_ids has 'body={"contract":2,"agent_version":"0.1.0","device":{"name":"FakeKindle".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
+  check hello_ids has 'body={"contract":2,"agent_version":"0.2.0","device":{"name":"FakeKindle".*"capabilities":\[{"id":"brightness"},{"id":"battery_level"},{"id":"cpu_load"},{"id":"refresh_screen"},{"id":"sleep"},{"id":"clock_offset"}\]}'
   check no_warmth hasnt warmth
   check no_serial hasnt serial_number
   stop_all
