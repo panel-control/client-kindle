@@ -54,7 +54,7 @@ agent_pid() { # prints the pid if the agent runs
 stray_agents() {
   for _d in /proc/[0-9]*; do
     [ -r "$_d/cmdline" ] || continue
-    tr '\000' ' ' < "$_d/cmdline" 2>/dev/null | grep -qF "${AGENT##*/}" && echo "${_d#/proc/}"
+    tr '\000' ' ' < "$_d/cmdline" 2>/dev/null | grep -q -e "/${AGENT##*/} \$" && echo "${_d#/proc/}"
   done
 }
 # kill_strays: 0 when no stray is left. A stray of another uid (a root agent started over ssh, which the framework-user booklet
