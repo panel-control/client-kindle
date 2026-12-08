@@ -26,6 +26,7 @@ if [ -n "$pid" ]; then
 else
   say "Panel Control not running"
 fi
+kill_strays
 if [ -f "$PANEL_DISPLAY_FLAG" ] && load_layer && type dev_display >/dev/null 2>&1; then
   dev_display "Panel Control: stopped" ' ' ' ' >/dev/null 2>&1
 fi

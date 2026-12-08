@@ -56,6 +56,13 @@ ok stop_kills_children sh -c "! kill -0 ${kill_child_test:-99999999} 2>/dev/null
 ok stop_zero eq $rc 0
 ok no_agent_left eq "$(nagents)" 0
 
+# lost pid file: the old agent keeps running; start must not leave two
+sh "$BIN/start.sh" >/dev/null; rm -f "$PANEL_PID"
+sh "$BIN/start.sh" >/dev/null
+ok lost_pidfile_start_single_process eq "$(nagents)" 1
+sh "$BIN/stop.sh" >/dev/null
+ok lost_pidfile_stop_clean eq "$(nagents)" 0
+
 begin t2
 sh "$BIN/stop.sh" >/dev/null; rc=$?
 ok stop_when_not_running_is_ok eq $rc 0

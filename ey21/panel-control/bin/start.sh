@@ -9,6 +9,7 @@ while ! mkdir "$LOCK" 2>/dev/null; do
 done
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 pid=$(agent_pid) && { say "Panel Control already running (pid $pid)"; exit 0; }
+kill_strays   # an agent whose pid file was lost would otherwise run twice
 . "$BIN/lib.sh"
 why=$(load_config "$PANEL_CONFIG") || { say "Not started: $why"; say "Create config from config.sample"; exit 1; }
 rm -rf "$PANEL_TMP" "$PANEL_STATUS" "$PANEL_PID" "$PANEL_LOG"

@@ -50,3 +50,11 @@ agent_pid() { # prints the pid if the agent runs
   _p=$(cat "$PANEL_PID" 2>/dev/null)
   is_agent "$_p" && echo "$_p"
 }
+# stray_agents: pids of agent processes found by cmdline (not via the pid file, which a stop/start race or /tmp cleanup can lose).
+stray_agents() {
+  for _d in /proc/[0-9]*; do
+    [ -r "$_d/cmdline" ] || continue
+    tr '\000' ' ' < "$_d/cmdline" 2>/dev/null | grep -qF "${AGENT##*/}" && echo "${_d#/proc/}"
+  done
+}
+kill_strays() { _sp=$(stray_agents); [ -z "$_sp" ] || { kill -9 $_sp 2>/dev/null; say "killed stray agent: $_sp"; }; }
