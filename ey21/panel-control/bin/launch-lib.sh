@@ -57,4 +57,12 @@ stray_agents() {
     tr '\000' ' ' < "$_d/cmdline" 2>/dev/null | grep -qF "${AGENT##*/}" && echo "${_d#/proc/}"
   done
 }
-kill_strays() { _sp=$(stray_agents); [ -z "$_sp" ] || { kill -9 $_sp 2>/dev/null; say "killed stray agent: $_sp"; }; }
+# kill_strays: 0 when no stray is left. A stray of another uid (a root agent started over ssh, which the framework-user booklet
+# cannot kill) is reported, never silently left behind or claimed as killed.
+kill_strays() {
+  _sp=$(stray_agents); [ -z "$_sp" ] && return 0
+  _left=
+  for _k in $_sp; do kill -9 "$_k" 2>/dev/null || [ ! -d "/proc/$_k" ] || _left="$_left $_k"; done
+  [ -z "$_left" ] || { say "cannot kill agent$_left (started by another user): run stop.sh as root"; return 1; }
+  say "killed stray agent: $_sp"
+}

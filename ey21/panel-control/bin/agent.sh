@@ -96,7 +96,7 @@ case "$DEVICE_ID" in
 esac
 # token goes via a 0600 curl config file so it never shows up in `ps`
 write_curl_cfg() { ( umask 077; printf 'header = "Authorization: Bearer %s"\nheader = "X-Panel-Device: %s"\n' "$(printf '%s' "$CFG_TOKEN" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$DEVICE_ID" > "$PANEL_TMP/curl.cfg" ); }
-write_curl_cfg
+write_curl_cfg || die "cannot write curl config (tmp dir of another user?)"
 # a 401 re-reads the config, so a token edited while running is picked up without a restart
 reload_cfg() {
   _o_url=$CFG_URL; _o_tok=$CFG_TOKEN; _o_name=$CFG_NAME; _o_ser=$CFG_SERIAL

@@ -63,6 +63,16 @@ ok lost_pidfile_start_single_process eq "$(nagents)" 1
 sh "$BIN/stop.sh" >/dev/null
 ok lost_pidfile_stop_clean eq "$(nagents)" 0
 
+# root start drops to the framework user (stub su records its args) after clearing root-owned leftovers
+begin t_root
+mkdir -p "$PANEL_TMP"; echo old > "$PANEL_TMP/curl.cfg"
+printf '#!/bin/sh\necho "$*" > "%s/su.log"; shift 4; exec sh -c "$1" "$2"\n' "$D" > "$D/su"; chmod +x "$D/su"
+PANEL_UID=0 PANEL_USER=$(id -un) PANEL_SU="$D/su" sh "$BIN/start.sh" >/dev/null
+ok root_start_runs_via_su grep -q -e "-s /bin/sh $(id -un) -c" "$D/su.log"
+ok root_start_runs_agent_once eq "$(nagents)" 1
+ok root_start_cleared_old_tmp sh -c "! grep -q old '$PANEL_TMP/curl.cfg'"
+sh "$BIN/stop.sh" >/dev/null
+
 begin t2
 sh "$BIN/stop.sh" >/dev/null; rc=$?
 ok stop_when_not_running_is_ok eq $rc 0
