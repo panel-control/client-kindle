@@ -59,7 +59,7 @@ test_hello_then_state() {
   check hello_path has '^POST /api/panel_control/hello auth=Bearer Maple-Orbit-Tiger-Quilt-Ember body='
   check hello_before_state lt "$(before '/hello ')" "$(before '/state ')"
   check status_running statusHas '^state=running'
-  check status_version statusHas '^agent_version=0.2.0'
+  check status_version statusHas '^agent_version=0.3.0'
   check status_contact statusHas '^last_contact=[0-9]'
   check commands_after_state has '^GET /api/panel_control/commands?wait='
   stop_all
