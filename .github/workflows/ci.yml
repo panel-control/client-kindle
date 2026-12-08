@@ -1,0 +1,80 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client-kindle
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: client-kindle
+      - uses: actions/checkout@v4
+        with:
+          repository: panel-control/server-reference
+          ref: main
+          path: server-reference
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y busybox
+      - run: python -m venv .venv && .venv/bin/pip install -e ../server-reference jsonschema
+      - name: agent tests (sh)
+        run: PATH=$PWD/.venv/bin:$PATH sh ey21/tests/run.sh
+      - name: agent tests (busybox ash)
+        run: PATH=$PWD/.venv/bin:$PATH TEST_SH=busybox sh ey21/tests/run.sh
+      - run: sh sync-contract.sh --check
+
+  booklet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Only the self-checks: the full build needs kdk/ and keys/ pulled from a real Kindle (not redistributable).
+      - run: sh ey21/booklet/build.sh test
+
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pack ey21/panel-control (same excludes as deploy.sh)
+        run: |
+          v=$(sed -n 's/^AGENT_VERSION=//p' ey21/panel-control/bin/agent.sh)
+          [ -n "$v" ] || { echo "AGENT_VERSION not found" >&2; exit 1; }
+          mkdir dist
+          tar czf "dist/panel-control-ey21-$v.tar.gz" --exclude=./config --exclude=./display.on --exclude=./device.id \
+            -C ey21/panel-control .
+          tar tzf "dist/panel-control-ey21-$v.tar.gz" | grep -q '^\./menu\.json$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-control-ey21
+          path: dist/panel-control-ey21-*.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, booklet, bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: panel-control-ey21
+          path: dist
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          gh release upload "$TAG" dist/*.tar.gz --clobber
